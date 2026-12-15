@@ -67,7 +67,8 @@ dialog.addEventListener('close', () => { cleanup(); session = null; sessionKey =
 function today() { return DAYS[selected - 1]; }
 function approach() { return get('profile')?.takeoff === 'twofoot' ? 'twofoot' : 'onefoot'; }
 function watch(id, autoplay = false) {
-  return `<video class="player" controls loop muted playsinline ${autoplay ? 'autoplay' : ''} preload="metadata" aria-label="${esc(MOVES[id].name)}动作示意"><source src="videos/${id}.mp4" type="video/mp4"></video>`;
+  const m = MOVES[id];
+  return `<video class="player" controls loop muted playsinline ${autoplay ? 'autoplay' : ''} preload="metadata" aria-label="${esc(m.name)}动作示意"><source src="videos/${m.file || id}.mp4" type="video/mp4"></video>`;
 }
 function videoTabs(ids, active) {
   return ids.length > 1 ? `<div class="vidtabs">${ids.map((id,i) => `<button class="smallbtn" data-vidindex="${i}" aria-pressed="${i === active}">${esc(MOVES[id].name)}</button>`).join('')}</div>` : '';
@@ -122,7 +123,7 @@ function dayView() {
         <span class="chip"><b>${d.contacts}</b> 跳跃接触</span>
         <span class="chip"><b>${sessions.length}</b> 训练段</span>
       </div>
-      <p class="track">${best ? `当前摸高 <b>${best} cm</b>　·　弹跳约 <b>${jumpOf()} cm</b>${diff > 0 ? `　·　距扣篮还差 <b>${diff} cm</b>` : '　·　<em>已够到扣篮高度，去试</em>'}` : '还没测基线：第 1 天先量站立摸高和三种起跳。'}</p>
+      <p class="track">${best ? `当前摸高 <b>${best} cm</b>　·　弹跳约 <b>${jumpOf()} cm</b>${diff > 0 ? `　·　距扣篮还差 <b>${diff} cm</b>` : '　·　<em>已够到扣篮高度，去试</em>'}` : '还没测基线：第 1 天先量站立摸高和两种起跳。'}</p>
     </div>
     <div class="actions">${btn('checkin', future ? '到当天才能打卡' : log ? '修改今日打卡' : '直接打卡', log ? 'secondary' : 'primary', future ? 'disabled' : '')}
     ${!isToday ? '<a class="text-btn" href="#today">回到今天</a>' : ''}
@@ -131,7 +132,7 @@ function dayView() {
     <div class="progbar"><i style="width:${total}%"></i></div><p class="sub">已完成训练与恢复打卡</p></div>
     <div class="loadbox"><div class="weekhead"><b>本周负荷</b><span>${doneLoad} / ${plannedLoad} 次接触</span></div>
     <div class="progbar small"><i style="width:${plannedLoad ? Math.min(100, doneLoad / plannedLoad * 100) : 0}%"></i></div>
-    <p class="sub">计划上限 ${PLAN_META.cap} 次/周，含 pogo、跳深、助跑跳</p></div>
+    <p class="sub">计划上限 ${PLAN_META.cap} 次/周，含踮脚弹跳、摸高跳、助跑跳</p></div>
     <div><div class="weekhead"><b>第 ${week} 周</b><a href="#calendar">全部日历 ↗</a></div><div class="week-grid">${weekDays.map(x => `<button data-day="${x.day}" class="${x.day === d.day ? 'selected ' : ''}${logFor(x.day) ? 'logged' : ''}" aria-label="${x.date} ${x.kind}">${x.weekday.slice(1)}<b>${x.date.slice(-2)}</b></button>`).join('')}</div></div></aside></div>`
 
   + `<div class="sectionhead"><h2>今天怎么练</h2><span class="sub">${sessions.map(s => s.label).join(' + ')}</span></div>`
@@ -157,7 +158,7 @@ function sessionCard(d, s, log, future) {
   const label = done ? '已完成' : started ? '▶　继续' : '▶　开始';
   return `<article class="session ${done ? 'is-done' : ''}">
     <header><div><h3>${esc(s.label)}<small>${s.minutes === '—' ? '休息' : '约 ' + s.minutes + ' 分钟'}</small></h3>
-    <p class="sub">${esc(s.note || (s.key === 'am' ? '白天任意时间，5～8 分钟做完' : '热身、主项、放松按顺序做，组间按提示休息'))}</p></div>
+    <p class="sub">${esc(s.note || (s.key === 'am' ? '白天任意时间，5 分钟做完' : '热身、主项、收尾按顺序做，组间按提示休息'))}</p></div>
     <div class="session-act">${done ? '<span class="badge">✓ 完成</span>' : future ? '<span class="sub">预览日</span>' : btn('start', label, 'primary', `data-key="${s.key}"`)}</div></header>
     <details ${s.key === 'pm' ? 'open' : ''}><summary>动作清单 · ${s.steps.length} 个${done ? '（已记录）' : ''}</summary>
       <div class="exercise-list flat">${s.steps.map((x, i) => `<div class="exercise-row"><span class="stepnum">${pad(i + 1)}</span>
@@ -182,7 +183,8 @@ function calendar() {
 /* ---------- 动作库 ---------- */
 function library() {
   const tags = [...new Set(Object.values(MOVES).map(m => m.tag))];
-  main.innerHTML = pageHead('动作库', `${Object.keys(MOVES).length} 个动作 · 10 段示意`)
+  const videoCount = Object.values(MOVES).filter(m => m.video).length;
+  main.innerHTML = pageHead('动作库', `${Object.keys(MOVES).length} 个动作 · ${videoCount} 段示意 · 宿舍可做`)
   + tags.map(tag => `<div class="sectionhead"><h2>${esc(tag)}</h2><span class="sub">${Object.values(MOVES).filter(m => m.tag === tag).length} 个</span></div>
     <div class="library">${Object.entries(MOVES).filter(([,m]) => m.tag === tag).map(([id, m]) => `<button class="tile" data-video="${id}"><span class="tag">${m.video ? '视频示意' : '文字要点'}</span><b>${esc(m.name)}</b><small>${esc(m.cue.slice(0, 42))}…</small><span class="play">${m.video ? '▷　播放示范' : '查看要点'}</span></button>`).join('')}</div>`).join('');
 }
@@ -223,15 +225,16 @@ function goalsPage() {
   + `<div class="sectionhead"><h2>执行规则</h2><span class="sub">比计划表更重要</span></div>
     <div class="rules"><ul>
       <li><b>每周 5 练 + 1 主动恢复 + 1 全休。</b>第 4、8、12 周自动减量，最后 9 天只留两次轻课。</li>
-      <li><b>跳跃接触 ≤ ${PLAN_META.cap} 次/周。</b>pogo 每个落地都算一次。超了就把技术日换成上肢和核心。</li>
+      <li><b>跳跃接触 ≤ ${PLAN_META.cap} 次/周。</b>踮脚弹跳每落地一次算一次。超了就把技术日换成上肢和核心。</li>
       <li><b>力量永远留 1～2 次余力。</b>RPE 7～8，不做力竭组。弹跳靠速度，不靠酸。</li>
       <li><b>加量只看两件事：</b>动作稳、第二天不酸。两条都满足才加 1～2 kg 或加 1 次。</li>
       <li><b>睡 7.5 小时，蛋白 1.6 g/kg。</b>练得对但睡不够，100 天最多涨一半。</li>
       <li><b>疼痛规则：</b>跟腱、膝盖下方、胫骨刺痛就停跳跃；持续 3 天或影响走路，去看运动医学。</li>
     </ul></div>`
 
-  + `<div class="sectionhead"><h2>居家装备</h2><span class="sub">不超过 200 元</span></div>
-    <div class="equip"><span>装书的背包（可加到 15～20 kg）</span><span>结实椅子 ×1</span><span>15 / 30 / 40 cm 台阶或厚书堆</span><span>胶带一卷（墙上贴摸高线）</span><span>3 号或 5 号球</span><span>瑜伽垫或毛巾</span><span>可调篮筐或小区球场（技术日可选）</span></div>`;
+  + `<div class="sectionhead"><h2>宿舍装备</h2><span class="sub">一个背包就够</span></div>
+    <div class="equip"><span>装书的背包（可加到 15～20 kg）</span><span>床沿或一把结实椅子</span><span>一条毛巾或瑜伽垫（减噪 + 垫脚）</span><span>胶带一卷（墙上贴摸高线）</span><span>3 号 / 5 号球，或一个枕头</span><span>走廊 3 步的助跑空间（约 3 米）</span></div>
+    <p class="sub">9 个训练动作全部在宿舍完成，不需要球场、不需要去健身房；晚上十点后把踮脚弹跳和摸高跳换成提踵与核心，别吵室友。</p>`;
 
   $('#profile-form').onsubmit = e => {
     e.preventDefault();
@@ -289,7 +292,7 @@ function showStep(vid = 0) {
   if (!s) return checkin();
   saveSession(sessionKey, session);
   const id = s.videos[vid];
-  const unit = ['onefoot','twofoot','ball','lowdunk','wallreach'].includes(s.videos[0]) ? '跳' : '组';
+  const unit = ['jump','runjump','ball'].includes(s.videos[0]) ? '跳' : '组';
   modal(s.title, `<p class="sub">${esc(sessionsFor(today()).find(x => x.key === sessionKey).label)}　第 ${session.index + 1} / ${steps.length} 个动作${s.rounds > 1 ? `　·　第 ${session.round} / ${s.rounds} ${unit}` : ''}</p>
     ${id ? watch(id, true) + videoTabs(s.videos, vid) : ''}
     <p class="dose">${esc(s.dose)}</p><p class="cue">${esc(s.tip)}</p>
