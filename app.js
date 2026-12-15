@@ -1,187 +1,463 @@
 'use strict';
-const main=document.querySelector('#main'), dialog=document.querySelector('#panel'), box=document.querySelector('#dialog-inside');
-const KEY='airtime100.20261215.';
-let selected, tab, session, interval, endsAt, toastTimer, canSave=true;
-const memory=new Map();
-const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const pad=n=>String(n).padStart(2,'0');
-function todayISO(){ return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()); }
-function dayNow(){const date=todayISO();return DAYS.find(x=>x.date===date)?.day ?? (date<DAYS[0].date?1:100);}
-function get(key){
-  try{const raw=localStorage.getItem(KEY+key);return raw===null?(memory.get(key)??null):JSON.parse(raw);}
-  catch{return memory.get(key)??null;}
+const $ = s => document.querySelector(s);
+const main = $('#main'), dialog = $('#panel'), box = $('#dialog-inside');
+const KEY = 'dunk100.v2.', LEGACY = 'airtime100.20261215.';
+let selected, tab, session, sessionKey, interval, endsAt, toastTimer, canSave = true;
+const memory = new Map();
+
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const round1 = n => Math.round(n * 10) / 10;
+
+function todayISO() {
+  return new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 }
-function put(key,val){
-  memory.set(key,val);
-  try{if(val===null)localStorage.removeItem(KEY+key);else localStorage.setItem(KEY+key,JSON.stringify(val));canSave=true;}
-  catch{canSave=false;}
+function dayNow() {
+  const date = todayISO();
+  return DAYS.find(x => x.date === date)?.day ?? (date < DAYS[0].date ? 1 : 100);
 }
-function toast(text){const el=document.querySelector('#notice');el.textContent=text;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.textContent='',4200);}
-function record(n){return get('log.'+n);}
-function logged(){return DAYS.filter(d=>record(d.day)?.status);}
-function canLog(d){return d.date<=todayISO();}
-function btn(action,title,cls='secondary',extra=''){return `<button type="button" class="${cls}" data-action="${action}" ${extra}>${title}</button>`;}
-function cleanup(){clearInterval(interval);interval=null;}
-function hide(){if(dialog.open)dialog.close();}
-function modal(title,body){
-  box.innerHTML=`<div class="dialog-head"><h2 id="dialog-title">${esc(title)}</h2>${btn('close','×','close','aria-label="关闭"')}</div>${body}`;
-  if(!dialog.open)dialog.showModal();
-  dialog.scrollTop=0;
+function get(key) {
+  try { const raw = localStorage.getItem(KEY + key); return raw === null ? (memory.get(key) ?? null) : JSON.parse(raw); }
+  catch { return memory.get(key) ?? null; }
 }
-dialog.addEventListener('close',()=>{cleanup();session=null;box.innerHTML='';});
-function today(){return DAYS[selected-1];}
-function approach(){return get('takeoff')==='twofoot'?'twofoot':'onefoot';}
-function watch(id,autoplay=false){
-  return `<video class="player" controls loop muted playsinline ${autoplay?'autoplay':''} preload="metadata" aria-label="${esc(MOVES[id][0])}动作示意"><source src="videos/${id}.mp4" type="video/mp4"></video>`;
+function put(key, val) {
+  memory.set(key, val);
+  try { if (val === null) localStorage.removeItem(KEY + key); else localStorage.setItem(KEY + key, JSON.stringify(val)); canSave = true; }
+  catch { canSave = false; }
 }
-function dayHeader(title,caption){return `<div class="pagehead"><h1>${esc(title)}</h1><span class="date">${esc(caption)}</span></div>`;}
-function route(){
-  if(dialog.open)hide();
-  const hash=location.hash.slice(1);
-  tab=['calendar','library'].includes(hash)?hash:'today';
-  selected=/^day-(\d{1,3})$/.test(hash)?Math.min(100,Math.max(1,Number(hash.slice(4)))):dayNow();
-  document.querySelectorAll('[data-tab]').forEach(a=>{if(a.dataset.tab===tab)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
+function toast(text) {
+  const el = $('#notice'); el.textContent = text; clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.textContent = '', 4200);
+}
+function logFor(n) { return get('log.' + n); }
+function loggedDays() { return DAYS.filter(d => logFor(d.day)?.status); }
+function doneDays() { return loggedDays().filter(d => logFor(d.day).status !== '跳过'); }
+function canLog(d) { return d.date <= todayISO(); }
+
+const DEFAULT_PROFILE = {standing:235, rim:305, ball:'3号', takeoff:'onefoot'};
+function profile() { return Object.assign({}, DEFAULT_PROFILE, get('profile') || {}); }
+function saveProfile(patch) { put('profile', Object.assign(profile(), patch)); }
+
+function bestHeight() {
+  const values = DAYS.map(d => Number(logFor(d.day)?.height)).filter(h => h > 0);
+  return values.length ? Math.max(...values) : null;
+}
+function jumpOf() {
+  const best = bestHeight(), p = profile();
+  return best ? round1(best - p.standing) : null;
+}
+function targetHand() { return profile().rim + 15; }
+function toTarget() {
+  const best = bestHeight();
+  return best ? round1(targetHand() - best) : null;
+}
+
+function btn(action, title, cls = 'secondary', extra = '') {
+  return `<button type="button" class="${cls}" data-action="${action}" ${extra}>${title}</button>`;
+}
+function cleanup() { clearInterval(interval); interval = null; }
+function hide() { if (dialog.open) dialog.close(); }
+function modal(title, body) {
+  box.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">${esc(title)}</h2>${btn('close','×','close','aria-label="关闭"')}</div>${body}`;
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+}
+dialog.addEventListener('close', () => { cleanup(); session = null; sessionKey = null; box.innerHTML = ''; });
+
+function today() { return DAYS[selected - 1]; }
+function approach() { return get('profile')?.takeoff === 'twofoot' ? 'twofoot' : 'onefoot'; }
+function watch(id, autoplay = false) {
+  return `<video class="player" controls loop muted playsinline ${autoplay ? 'autoplay' : ''} preload="metadata" aria-label="${esc(MOVES[id].name)}动作示意"><source src="videos/${id}.mp4" type="video/mp4"></video>`;
+}
+function videoTabs(ids, active) {
+  return ids.length > 1 ? `<div class="vidtabs">${ids.map((id,i) => `<button class="smallbtn" data-vidindex="${i}" aria-pressed="${i === active}">${esc(MOVES[id].name)}</button>`).join('')}</div>` : '';
+}
+function wireVideos(ids, cb) { box.querySelectorAll('[data-vidindex]').forEach(b => b.onclick = () => cb(Number(b.dataset.vidindex))); }
+function showVideo(id) {
+  const m = MOVES[id];
+  modal(m.name, (m.video ? watch(id, true) : '') + `<p class="dose">${esc(m.tag)}</p><p class="cue">${esc(m.cue)}</p>${m.video ? '<p class="sub">无声动作示意，可循环观看。</p>' : '<p class="sub">这个动作没有视频，按上面的要点做，慢一点比做错好。</p>'}`);
+}
+function pageHead(title, caption) {
+  return `<div class="pagehead"><h1>${esc(title)}</h1><span class="date">${esc(caption)}</span></div>`;
+}
+
+/* ---------- 路由 ---------- */
+function route() {
+  if (dialog.open) hide();
+  const hash = location.hash.slice(1);
+  tab = ['calendar','library','goals'].includes(hash) ? hash : 'today';
+  selected = /^day-(\d{1,3})$/.test(hash) ? Math.min(100, Math.max(1, Number(hash.slice(4)))) : dayNow();
+  document.querySelectorAll('[data-tab]').forEach(a => {
+    if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
   render();
 }
-function render(){
-  if(tab==='calendar')return calendar();
-  if(tab==='library')return library();
-  const d=today(), steps=workout(d,approach()), log=record(d.day), future=!canLog(d), isToday=d.date===todayISO();
-  const week=Math.floor((d.day-1)/7), weekDays=DAYS.slice(week*7,week*7+7);
-  const total=logged().filter(x=>record(x.day).status!=='跳过').length;
-  const place=isEasy(d)?'自由安排':d.kind==='居家力量'?'居家':d.kind==='弹跳＋力量'||d.kind==='减量训练'?'空地或球场':'篮球场';
-  const hasResume=get('session.'+d.day);
-  main.innerHTML=dayHeader(isToday?'今日训练':'训练详情',`${d.date.replaceAll('-','.')}　${d.weekday}`)+`
-  <div class="topgrid"><section class="hero"><div>
-  <div class="hero-meta"><span class="pill">DAY ${pad(d.day)}</span><span>${stage(d.day)}</span></div>
-  <h2>${esc(d.kind)}</h2><p class="info">${place}　/　${isEasy(d)?'恢复日':d.duration+' 分钟'}</p></div>
-  <div class="actions">${btn(log||isEasy(d)?'checkin':'start',log?'查看打卡':isEasy(d)?'记录恢复日':hasResume?'▶　继续跟练':'▶　开始跟练','primary',future?'disabled':'')}
-  ${!isEasy(d)&&!log&&!future?btn('checkin','直接打卡','text-btn'):''}
-  ${!isToday?'<a class="text-btn" href="#today">回到今天</a>':''}
-  ${future?'<span>可预览，到当天开放打卡</span>':''}</div></section>
-  <aside class="progressbox"><div><h2>我的百日进度</h2><div class="progressnum">${total}<small> / 100 天</small></div>
-  <div class="progbar"><i style="width:${total}%"></i></div><p class="sub">训练与恢复打卡</p></div>
-  <div><div class="weekhead"><b>第 ${week+1} 周</b><a href="#calendar">全部日历 ↗</a></div><div class="week-grid">${weekDays.map(x=>`<button data-day="${x.day}" class="${x.day===d.day?'selected ':''}${record(x.day)?'logged':''}" aria-label="${x.date} ${x.kind}">${x.weekday.slice(1)}<b>${x.date.slice(-2)}</b></button>`).join('')}</div></div></aside></div>
-  <div class="sectionhead"><h2>${isEasy(d)?'恢复安排':'跟练步骤'}</h2><span class="sub">${isEasy(d)?'按当天体感调整':steps.length+' 个步骤'}</span></div>
-  <section class="exercise-list">${steps.map((s,i)=>`<div class="exercise-row"><span class="stepnum">${pad(i+1)}</span><div class="stepcopy"><b>${esc(s.title)}</b><p>${esc(s.dose)}</p></div>${s.videos.length?btn('stepvideo','▷ 示范','smallbtn',`data-index="${i}" aria-label="观看${esc(s.title)}示范"`):''}</div>`).join('')}</section>
-  ${log?`<section class="recordbox"><b>本日记录 · ${esc(log.status)}</b><p>${esc(log.note||'')}</p>${log.height?`<div>最好摸高 ${esc(log.height)} 厘米</div>`:''}</section>`:''}
-  <details class="safety"><summary>当天要点与训练调整</summary><p>${esc(d.drill)}</p><p>跳跃前确认地面防滑，膝、踝、跟腱无痛。连续两跳明显变低或落地踉跄时，结束当天跳跃。周末打了激烈全场球，可以记录为调整训练。</p><p>完成百日计划后的挑战高度，以实测为准。</p></details>`;
+function render() {
+  if (tab === 'calendar') return calendar();
+  if (tab === 'library') return library();
+  if (tab === 'goals') return goalsPage();
+  return dayView();
 }
-function calendar(){
-  const block=Math.floor((dayNow()-1)/7);
-  main.innerHTML=dayHeader('百日日历','2026.12.15 — 2027.03.24')+Array.from({length:15},(_,i)=>{
-    const ds=DAYS.slice(i*7,i*7+7);
-    return `<details class="calendar-week" ${i===block?'open':''}><summary>第 ${i+1} 周 <small>${ds[0].date.slice(5)} 至 ${ds.at(-1).date.slice(5)}　${stage(ds[0].day)}</small></summary>
-    ${ds.map(d=>`<button class="calendar-item" data-day="${d.day}"><span class="calendar-day">D${pad(d.day)}</span><small>${d.date.slice(5)}</small><strong>${esc(d.kind)}</strong><span class="sub">${esc(record(d.day)?.status||d.weekday)} ›</span></button>`).join('')}</details>`;
+
+/* ---------- 训练台 ---------- */
+function dayView() {
+  const d = today(), log = logFor(d.day), isToday = d.date === todayISO();
+  const future = d.date > todayISO();
+  const sessions = sessionsFor(d);
+  const week = d.week;
+  const weekDays = DAYS.filter(x => x.week === week);
+  const total = doneDays().length;
+  const best = bestHeight(), diff = toTarget();
+  const plannedLoad = weekLoad(week);
+  const doneLoad = weekDays.reduce((sum, x) => sum + (logFor(x.day)?.status && logFor(x.day).status !== '跳过' ? x.contacts : 0), 0);
+  const minutes = sessions.reduce((sum, s) => sum + (parseInt(s.minutes) || 0), 0);
+
+  main.innerHTML = pageHead(isToday ? '今日训练' : '训练详情', `${d.date.replaceAll('-','.')}　${d.weekday}　第 ${d.week} 周`)
+  + `<div class="topgrid"><section class="hero"><div>
+      <div class="hero-meta"><span class="pill">DAY ${pad(d.day)}</span><span>${esc(stage(d.day))}</span>${d.deload ? '<span class="flag">减量周</span>' : ''}</div>
+      <h2>${esc(d.title)}</h2>
+      <p class="info">${esc(d.place)}　/　${sessions.length > 1 ? '两段共' : ''}约 ${minutes} 分钟</p>
+      <div class="chips">
+        <span class="chip"><b>RPE ${esc(d.rpe)}</b> 强度</span>
+        <span class="chip"><b>${d.contacts}</b> 跳跃接触</span>
+        <span class="chip"><b>${sessions.length}</b> 训练段</span>
+      </div>
+      <p class="track">${best ? `当前摸高 <b>${best} cm</b>　·　弹跳约 <b>${jumpOf()} cm</b>${diff > 0 ? `　·　距扣篮还差 <b>${diff} cm</b>` : '　·　<em>已够到扣篮高度，去试</em>'}` : '还没测基线：第 1 天先量站立摸高和三种起跳。'}</p>
+    </div>
+    <div class="actions">${btn('checkin', future ? '到当天才能打卡' : log ? '修改今日打卡' : '直接打卡', log ? 'secondary' : 'primary', future ? 'disabled' : '')}
+    ${!isToday ? '<a class="text-btn" href="#today">回到今天</a>' : ''}
+    ${future ? '<span class="sub">未来日期可预览，到当天开放打卡</span>' : ''}</div></section>
+    <aside class="progressbox"><div><h2>我的百日进度</h2><div class="progressnum">${total}<small> / 100 天</small></div>
+    <div class="progbar"><i style="width:${total}%"></i></div><p class="sub">已完成训练与恢复打卡</p></div>
+    <div class="loadbox"><div class="weekhead"><b>本周负荷</b><span>${doneLoad} / ${plannedLoad} 次接触</span></div>
+    <div class="progbar small"><i style="width:${plannedLoad ? Math.min(100, doneLoad / plannedLoad * 100) : 0}%"></i></div>
+    <p class="sub">计划上限 ${PLAN_META.cap} 次/周，含 pogo、跳深、助跑跳</p></div>
+    <div><div class="weekhead"><b>第 ${week} 周</b><a href="#calendar">全部日历 ↗</a></div><div class="week-grid">${weekDays.map(x => `<button data-day="${x.day}" class="${x.day === d.day ? 'selected ' : ''}${logFor(x.day) ? 'logged' : ''}" aria-label="${x.date} ${x.kind}">${x.weekday.slice(1)}<b>${x.date.slice(-2)}</b></button>`).join('')}</div></div></aside></div>`
+
+  + `<div class="sectionhead"><h2>今天怎么练</h2><span class="sub">${sessions.map(s => s.label).join(' + ')}</span></div>`
+  + sessions.map(s => sessionCard(d, s, log, future)).join('')
+
+  + `${log ? `<section class="recordbox"><div class="recordhead"><b>本日记录 · ${esc(log.status)}</b><span class="sub">${log.sessions?.am ? '微练✓ ' : ''}${log.sessions?.pm ? '主课✓' : ''}</span></div>
+      ${log.height ? `<div class="recordnums"><span>摸高 <b>${esc(log.height)} cm</b></span>${log.rpe ? `<span>RPE ${esc(log.rpe)}</span>` : ''}${log.pain ? `<span>疼痛：${esc(log.pain)}</span>` : ''}</div>` : ''}
+      ${log.note ? `<p>${esc(log.note)}</p>` : ''}</section>` : ''}`
+
+  + `<details class="safety" ${isToday ? 'open' : ''}><summary>当日要点、加量规则与安全线</summary>
+      <p>${esc(d.cue)}</p>
+      ${d.milestone ? `<p class="milestone">${esc(d.milestone)}</p>` : ''}
+      <p><b>加量：</b>一组做完还能再做 1～2 次，才加重量或加次数。背包一次加 1～2 kg，别一次加 5 kg。</p>
+      <p><b>减量：</b>连续两天起床时小腿发紧、跟腱按压有酸胀，就把跳跃日改成主动恢复，力量日照做。</p>
+      <p><b>停：</b>落地站不稳、连续两跳明显变低、跟腱或膝盖下方刺痛——当天跳跃立刻结束。疼痛持续 3 天、肿胀或影响走路，找运动医学或康复科评估，别自己扛。</p>
+    </details>`;
+}
+
+function sessionCard(d, s, log, future) {
+  const done = !!log?.sessions?.[s.key];
+  const state = get('session.' + d.day + '.' + s.key);
+  const started = state && !state.finished;
+  const label = done ? '已完成' : started ? '▶　继续' : '▶　开始';
+  return `<article class="session ${done ? 'is-done' : ''}">
+    <header><div><h3>${esc(s.label)}<small>${s.minutes === '—' ? '休息' : '约 ' + s.minutes + ' 分钟'}</small></h3>
+    <p class="sub">${esc(s.note || (s.key === 'am' ? '白天任意时间，5～8 分钟做完' : '热身、主项、放松按顺序做，组间按提示休息'))}</p></div>
+    <div class="session-act">${done ? '<span class="badge">✓ 完成</span>' : future ? '<span class="sub">预览日</span>' : btn('start', label, 'primary', `data-key="${s.key}"`)}</div></header>
+    <details ${s.key === 'pm' ? 'open' : ''}><summary>动作清单 · ${s.steps.length} 个${done ? '（已记录）' : ''}</summary>
+      <div class="exercise-list flat">${s.steps.map((x, i) => `<div class="exercise-row"><span class="stepnum">${pad(i + 1)}</span>
+        <div class="stepcopy"><b>${esc(x.title)}</b><p>${esc(x.dose)}</p></div>
+        ${x.videos.length ? btn('stepvideo', '▷ 示范', 'smallbtn', `data-key="${s.key}" data-index="${i}" aria-label="观看${esc(x.title)}示范"`) : ''}</div>`).join('')}</div>
+    </details></article>`;
+}
+
+/* ---------- 日历 ---------- */
+function calendar() {
+  const current = Math.floor((dayNow() - 1) / 7);
+  main.innerHTML = pageHead('百日日历', `${PLAN_META.start.replaceAll('-','.')} — ${PLAN_META.end.replaceAll('-','.')}`)
+  + `<div class="blockgrid">${PLAN_META.blocks.map(b => `<div class="blockcard"><span>第 ${b.id} 周期</span><b>${esc(b.name)}</b><small>D${b.from}–D${b.to}</small><p>${esc(b.goal)}</p></div>`).join('')}</div>`
+  + Array.from({length:15}, (_, i) => {
+    const ds = DAYS.filter(x => x.week === i + 1);
+    const contacts = weekLoad(i + 1);
+    return `<details class="calendar-week" ${i === current ? 'open' : ''}><summary>第 ${i + 1} 周 <small>${ds[0].date.slice(5)} 至 ${ds.at(-1).date.slice(5)}　${esc(stage(ds[0].day))}　接触 ${contacts} 次</small></summary>
+    ${ds.map(d => `<button class="calendar-item" data-day="${d.day}"><span class="calendar-day">D${pad(d.day)}</span><small>${d.date.slice(5)}</small><strong>${esc(d.kind)}${d.deload ? ' · 减量' : ''}</strong><span class="sub">${esc(logFor(d.day)?.status || d.weekday)} ›</span></button>`).join('')}</details>`;
   }).join('');
 }
-function library(){
-  main.innerHTML=dayHeader('动作示范库','10 段动作示意')+`<div class="library">${Object.entries(MOVES).map(([id,[name,tip,category]])=>`<button class="tile" data-video="${id}"><span class="tag">${category}</span><b>${esc(name)}</b><small>${esc(tip)}</small><span class="play">▷　播放示范</span></button>`).join('')}</div>`;
+
+/* ---------- 动作库 ---------- */
+function library() {
+  const tags = [...new Set(Object.values(MOVES).map(m => m.tag))];
+  main.innerHTML = pageHead('动作库', `${Object.keys(MOVES).length} 个动作 · 10 段示意`)
+  + tags.map(tag => `<div class="sectionhead"><h2>${esc(tag)}</h2><span class="sub">${Object.values(MOVES).filter(m => m.tag === tag).length} 个</span></div>
+    <div class="library">${Object.entries(MOVES).filter(([,m]) => m.tag === tag).map(([id, m]) => `<button class="tile" data-video="${id}"><span class="tag">${m.video ? '视频示意' : '文字要点'}</span><b>${esc(m.name)}</b><small>${esc(m.cue.slice(0, 42))}…</small><span class="play">${m.video ? '▷　播放示范' : '查看要点'}</span></button>`).join('')}</div>`).join('');
 }
-function showVideo(ids,title,index=0){
-  const id=ids[index];
-  modal(title,watch(id,true)+`<p class="dose">${esc(MOVES[id][0])}</p><p class="cue">${esc(MOVES[id][1])}</p>${videoTabs(ids,index)}<p class="sub">无声动作示意，可循环观看。</p>`);
-  wireVideos(ids,i=>showVideo(ids,title,i));
-}
-function videoTabs(ids,active){return ids.length>1?`<div class="vidtabs">${ids.map((id,i)=>`<button class="smallbtn" data-vidindex="${i}" aria-pressed="${i===active}">${esc(MOVES[id][0])}</button>`).join('')}</div>`:'';}
-function wireVideos(ids,cb){box.querySelectorAll('[data-vidindex]').forEach(b=>b.onclick=()=>cb(Number(b.dataset.vidindex)));}
-function activeSteps(){return workout(today(),session.takeoff);}
-function saveSession(){put('session.'+selected,session);}
-function start(){
-  if(!canLog(today()))return;
-  const old=get('session.'+selected);
-  if(old?.finished){checkin();return;}
-  session=old&&Number.isInteger(old.index)&&Number.isInteger(old.round)?{...old}:{index:0,round:1,takeoff:approach()};
-  if(!activeSteps()[session.index]){session.index=0;session.round=1;}
-  if(session.until>Date.now()) rest(); else {delete session.until;showStep();}
-}
-function showStep(vid=0){
-  cleanup();
-  const steps=activeSteps(), s=steps[session.index];
-  saveSession();
-  const id=s.videos[vid];
-  const unit=['onefoot','twofoot','ball'].includes(s.videos[0])?'跳':'组';
-  modal(s.title,`<p class="sub">第 ${session.index+1} / ${steps.length} 步${s.rounds>1?`　·　第 ${session.round} / ${s.rounds} ${unit}`:''}</p>
-  ${id?watch(id,true)+videoTabs(s.videos,vid):''}
-  <p class="dose">${esc(s.dose)}</p><p class="cue">${esc(s.tip)}</p>
-  <div class="dialog-actions">${btn('advance',s.rounds>1?`完成这一${unit}`:'完成这一步','primary')}${btn('checkin','按实际情况结束','linkbtn')}</div>`);
-  wireVideos(s.videos,i=>showStep(i));
-}
-function advance(){
-  const steps=activeSteps(),s=steps[session.index];
-  if(session.round<s.rounds)session.round++;
-  else {session.index++;session.round=1;}
-  if(session.index>=steps.length){session.index=steps.length-1;session.finished=true;saveSession();checkin();return;}
-  if(s.rest){session.until=Date.now()+s.rest*1000;saveSession();rest();}else showStep();
-}
-function rest(){
-  cleanup();endsAt=session.until;
-  modal('组间休息',`<div class="timer" id="clock"></div><p>下一步　${esc(activeSteps()[session.index].title)}</p>
-  <div class="dialog-actions">${btn('continue','已休息好，继续','primary')}${btn('checkin','结束本次训练','linkbtn')}</div>`);
-  const tick=()=>{const seconds=Math.max(0,Math.ceil((endsAt-Date.now())/1000));document.querySelector('#clock').textContent=Math.floor(seconds/60)+':'+pad(seconds%60);if(!seconds){cleanup();document.querySelector('#clock').textContent='休息结束';}};
-  tick();if(endsAt>Date.now())interval=setInterval(tick,250);
-}
-function checkin(){
-  if(!canLog(today()))return;
-  cleanup();
-  const d=today(),old=record(selected)||{};
-  const options=['完成','调整','跳过'];
-  const testing=[1,26,54,82,100].includes(selected);
-  modal('第 '+d.day+' 天打卡',`<form class="form" id="check-form"><p class="sub">${esc(d.date)}　${esc(d.kind)}</p>
-  <label for="status">今天的执行情况</label><select id="status">${options.map(s=>`<option ${s===(old.status||'完成')?'selected':''}>${s}</option>`).join('')}</select>
-  ${testing?`<div class="choice"><label>最好摸高（厘米）<input id="height" type="number" min="1" max="500" step="0.1" value="${esc(old.height||'')}" placeholder="选填"></label><label>主练起跳<select id="takeoff"><option value="onefoot">单脚</option><option value="twofoot" ${approach()==='twofoot'?'selected':''}>双脚</option></select></label></div>`:''}
-  <label for="note">${testing?'测试成绩与感受':'训练记录（选填）'}</label><textarea id="note" maxlength="600" placeholder="${testing?'例如：单脚比双脚高，3 跳摸筐 1 次':'例如：完成两组，落地稳定'}">${esc(old.note||'')}</textarea>
-  <p class="sub">记录保存在当前浏览器，可在页底导出备份。</p><div class="dialog-actions"><button class="primary">保存打卡</button></div></form>`);
-  box.querySelector('form').onsubmit=e=>{
+
+/* ---------- 目标页 ---------- */
+function goalsPage() {
+  const p = profile(), best = bestHeight(), jump = jumpOf(), diff = toTarget();
+  const showDiff = p.rim + 15;
+  main.innerHTML = pageHead('目标与预期', '先把话说清楚，再谈训练')
+  + `<div class="goal-hero"><div><span class="pill">终点</span><h2>3.05 m 标准筐扣篮</h2>
+      <p>按你 180 cm、站立摸高约 ${p.standing} cm 估算：现在摸到 ${best ? best + ' cm' : '篮板下沿（约 290 cm）'}，也就是弹跳约 ${jump ?? 55} cm。要手过筐 15 cm，摸高得到 ${showDiff} cm，弹跳约 ${showDiff - p.standing} cm。</p></div>
+      <div class="goalnum"><b>${diff === null ? '待测' : diff > 0 ? '+' + diff : '0'}</b>${diff === null ? '' : '<small>cm</small>'}<p>${diff === null ? '先做第 1 天基线测试' : diff > 0 ? '还差多少摸高' : '已够到扣篮高度'}</p></div></div>`
+
+  + `<div class="sectionhead"><h2>三级别目标</h2><span class="sub">按难度排序，达成一个算一个</span></div>
+    <div class="tiergrid">
+      <div class="tier"><span>① 摸筐</span><b>摸高 305 cm</b><p>弹跳约 ${305 - p.standing} cm。多数人 8～12 周能摸到，算“能跳”的门槛。</p></div>
+      <div class="tier"><span>② 小球扣</span><b>摸高 315～320 cm</b><p>弹跳约 ${315 - p.standing}～${320 - p.standing} cm。3 号或 5 号球从侧面按进，100 天的主目标。</p></div>
+      <div class="tier"><span>③ 标准球扣</span><b>摸高 325 cm 以上</b><p>弹跳约 ${325 - p.standing} cm。7 号球要抓得住、举得稳，通常需要更长时间。</p></div>
+    </div>`
+
+  + `<div class="sectionhead"><h2>现实预期</h2><span class="sub">这句不能省</span></div>
+    <div class="notebox"><p>100 天、每周 5 练，多数 20～35 岁、有运动基础的人能涨 <b>10～18 cm</b> 弹跳；少数对训练反应好的人能到 20 cm 上下。从 55 cm 到扣篮需要的 80～85 cm，是 <b>25～30 cm</b> 的跨度——没有任何训练计划能保证这个结果。</p>
+    <p>所以计划的目标顺序是：<b>先稳定摸到 3.05 m 筐，再用 3 号球在 3.05 m 上扣进，最后才谈 7 号球。</b>第 85 天摸高没到 300 cm，就老实把第 100 天改成“摸筐 + 低筐扣”，别硬上标准筐伤肩伤膝。</p></div>`
+
+  + `<div class="sectionhead"><h2>我的数据</h2><span class="sub">改了自动重算</span></div>
+    <form class="form profile" id="profile-form">
+      <div class="choice"><label>站立摸高（cm）<input id="p-standing" type="number" min="150" max="280" step="0.5" value="${esc(p.standing)}"></label>
+      <label>目标筐高（cm）<input id="p-rim" type="number" min="250" max="350" step="5" value="${esc(p.rim)}"></label></div>
+      <div class="choice"><label>计划用球<select id="p-ball"><option ${p.ball === '3号' ? 'selected' : ''}>3号</option><option ${p.ball === '5号' ? 'selected' : ''}>5号</option><option ${p.ball === '7号' ? 'selected' : ''}>7号</option></select></label>
+      <label>主练起跳<select id="p-takeoff"><option value="onefoot" ${p.takeoff === 'onefoot' ? 'selected' : ''}>单脚</option><option value="twofoot" ${p.takeoff === 'twofoot' ? 'selected' : ''}>双脚</option></select></label></div>
+      <p class="sub">站立摸高：靠墙站直、手尽量上伸的指尖高度。没有量过就先用 235 cm，第 1 天务必实测。</p>
+      <div class="dialog-actions"><button class="primary">保存个人数据</button></div>
+    </form>`
+
+  + `<div class="sectionhead"><h2>摸高曲线</h2><span class="sub">每次打卡填了摸高，这里就多一个点</span></div>
+    <div class="chartbox">${chart()}</div>`
+
+  + `<div class="sectionhead"><h2>执行规则</h2><span class="sub">比计划表更重要</span></div>
+    <div class="rules"><ul>
+      <li><b>每周 5 练 + 1 主动恢复 + 1 全休。</b>第 4、8、12 周自动减量，最后 9 天只留两次轻课。</li>
+      <li><b>跳跃接触 ≤ ${PLAN_META.cap} 次/周。</b>pogo 每个落地都算一次。超了就把技术日换成上肢和核心。</li>
+      <li><b>力量永远留 1～2 次余力。</b>RPE 7～8，不做力竭组。弹跳靠速度，不靠酸。</li>
+      <li><b>加量只看两件事：</b>动作稳、第二天不酸。两条都满足才加 1～2 kg 或加 1 次。</li>
+      <li><b>睡 7.5 小时，蛋白 1.6 g/kg。</b>练得对但睡不够，100 天最多涨一半。</li>
+      <li><b>疼痛规则：</b>跟腱、膝盖下方、胫骨刺痛就停跳跃；持续 3 天或影响走路，去看运动医学。</li>
+    </ul></div>`
+
+  + `<div class="sectionhead"><h2>居家装备</h2><span class="sub">不超过 200 元</span></div>
+    <div class="equip"><span>装书的背包（可加到 15～20 kg）</span><span>结实椅子 ×1</span><span>15 / 30 / 40 cm 台阶或厚书堆</span><span>胶带一卷（墙上贴摸高线）</span><span>3 号或 5 号球</span><span>瑜伽垫或毛巾</span><span>可调篮筐或小区球场（技术日可选）</span></div>`;
+
+  $('#profile-form').onsubmit = e => {
     e.preventDefault();
-    const choice=box.querySelector('#takeoff');if(choice)put('takeoff',choice.value);
-    put('log.'+selected,{status:box.querySelector('#status').value,height:box.querySelector('#height')?.value||'',note:box.querySelector('#note').value.trim()});
-    put('session.'+selected,null);hide();render();toast(canSave?'已保存第 '+selected+' 天的打卡':'仅本次页面可用，请从页底导出记录');
+    const standing = Number($('#p-standing').value), rim = Number($('#p-rim').value);
+    if (!(standing >= 150 && standing <= 280) || !(rim >= 250 && rim <= 350)) return toast('数值超出范围，检查一下');
+    saveProfile({standing: round1(standing), rim, ball: $('#p-ball').value, takeoff: $('#p-takeoff').value});
+    toast('已保存，目标差已重算'); render();
   };
 }
-function manage(){
-  modal('管理打卡记录',`<div class="manage"><p>打卡保存在当前浏览器。换设备前导出文件，在新设备导入即可。导入会补齐当前设备缺少的记录。</p>
-  <div>${btn('export','导出打卡备份')}</div><label>导入备份 <input id="import" type="file" accept=".json,application/json"></label>
-  <p class="sub">当前记录 ${logged().length} 天</p></div>`);
-  document.querySelector('#import').onchange=async e=>{
-    try{
-      const file=e.target.files[0];if(!file)return;
-      if(file.size>350000)throw Error();
-      const data=JSON.parse(await file.text());
-      if(data.format!=='airtime100-v1'||!Array.isArray(data.records)||data.records.length>100)throw Error();
-      const items=data.records.map(x=>{
-        if(!Number.isInteger(x.day)||x.day<1||x.day>100||!['完成','调整','跳过'].includes(x.status)||typeof x.note!=='string'||x.note.length>600)throw Error();
-        const height=String(x.height??'');
-        if(height&&!(Number(height)>0&&Number(height)<=500))throw Error();
-        return {day:x.day,status:x.status,note:x.note,height};
-      });
-      let added=0;for(const x of items){if(!record(x.day)&&canLog(DAYS[x.day-1])){put('log.'+x.day,{status:x.status,note:x.note,height:x.height});added++;}}
-      if(!get('takeoff')&&['onefoot','twofoot'].includes(data.takeoff))put('takeoff',data.takeoff);
-      hide();render();toast(canSave?'已补入 '+added+' 天记录':'记录仅本次页面可用，请导出备份');
-    }catch{toast('无法导入，请选择本网页导出的备份文件');}
+
+function chart() {
+  const pts = DAYS.map(d => ({day:d.day, h:Number(logFor(d.day)?.height)})).filter(p => p.h > 0);
+  if (pts.length < 2) return '<p class="sub">至少两次打卡填了摸高，曲线才会出来。第 1、29、57、85、100 天都是测试日。</p>';
+  const W = 560, H = 200, L = 38, R = 16, T = 16, B = 28;
+  const hs = pts.map(p => p.h);
+  const target = targetHand();
+  const min = Math.min(...hs, target) - 3, max = Math.max(...hs, target) + 3;
+  const x = d => L + (d - 1) / 99 * (W - L - R);
+  const y = h => T + (max - h) / (max - min) * (H - T - B);
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.day).toFixed(1)} ${y(p.h).toFixed(1)}`).join(' ');
+  const dots = pts.map(p => `<circle cx="${x(p.day).toFixed(1)}" cy="${y(p.h).toFixed(1)}" r="4"></circle>`).join('');
+  const labels = pts.map((p, i) => (i === pts.length - 1 || pts.length <= 4) ? `<text x="${x(p.day).toFixed(1)}" y="${(y(p.h) - 9).toFixed(1)}" text-anchor="middle">${p.h}</text>` : '').join('');
+  const grid = [0, .5, 1].map(k => {
+    const h = min + (max - min) * k;
+    return `<line x1="${L}" x2="${W - R}" y1="${y(h).toFixed(1)}" y2="${y(h).toFixed(1)}"></line><text x="${L - 6}" y="${(y(h) + 4).toFixed(1)}" text-anchor="end">${Math.round(h)}</text>`;
+  }).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="摸高变化曲线">
+    <g class="grid">${grid}</g>
+    <line class="target" x1="${L}" x2="${W - R}" y1="${y(target).toFixed(1)}" y2="${y(target).toFixed(1)}"></line>
+    <text class="targetlabel" x="${W - R}" y="${(y(target) - 6).toFixed(1)}" text-anchor="end">扣篮线 ${target}</text>
+    <path class="curve" d="${line}"></path>${dots}${labels}
+    <text x="${L}" y="${H - 8}">D1</text><text x="${W - R}" y="${H - 8}" text-anchor="end">D100</text>
+  </svg>`;
+}
+
+/* ---------- 跟练 ---------- */
+function stepsOf(key) {
+  return sessionsFor(today()).find(s => s.key === key)?.steps || [];
+}
+function saveSession(key, val) { put('session.' + selected + '.' + key, val); }
+function start(key) {
+  const d = today();
+  if (!canLog(d)) return;
+  sessionKey = key;
+  const steps = stepsOf(key);
+  const old = get('session.' + selected + '.' + key);
+  session = old && Number.isInteger(old.index) ? {...old} : {index:0, round:1, takeoff:approach()};
+  if (!steps[session.index]) { session.index = 0; session.round = 1; }
+  if (session.finished) { session = {index:0, round:1}; }
+  if (session.until > Date.now()) rest(); else showStep(0);
+}
+function showStep(vid = 0) {
+  cleanup();
+  const steps = stepsOf(sessionKey), s = steps[session.index];
+  if (!s) return checkin();
+  saveSession(sessionKey, session);
+  const id = s.videos[vid];
+  const unit = ['onefoot','twofoot','ball','lowdunk','wallreach'].includes(s.videos[0]) ? '跳' : '组';
+  modal(s.title, `<p class="sub">${esc(sessionsFor(today()).find(x => x.key === sessionKey).label)}　第 ${session.index + 1} / ${steps.length} 个动作${s.rounds > 1 ? `　·　第 ${session.round} / ${s.rounds} ${unit}` : ''}</p>
+    ${id ? watch(id, true) + videoTabs(s.videos, vid) : ''}
+    <p class="dose">${esc(s.dose)}</p><p class="cue">${esc(s.tip)}</p>
+    <div class="dialog-actions">${btn('advance', s.rounds > 1 ? `完成这一${unit}` : '完成这个动作', 'primary')}${btn('checkin', '按实际情况结束', 'linkbtn')}</div>`);
+  if (id) wireVideos(s.videos, i => showStep(i));
+}
+function advance() {
+  const steps = stepsOf(sessionKey), s = steps[session.index];
+  if (session.round < s.rounds) session.round++;
+  else { session.index++; session.round = 1; }
+  if (session.index >= steps.length) {
+    session.finished = true;
+    session.index = steps.length - 1;
+    saveSession(sessionKey, session);
+    finishSession();
+    return;
+  }
+  if (s.rest) { session.until = Date.now() + s.rest * 1000; saveSession(sessionKey, session); rest(); }
+  else showStep();
+}
+function rest() {
+  cleanup(); endsAt = session.until;
+  const next = stepsOf(sessionKey)[session.index];
+  modal('组间休息', `<div class="timer" id="clock"></div><p>下一步　${esc(next ? next.title : '打卡')}</p>
+    <div class="dialog-actions">${btn('continue', '已休息好，继续', 'primary')}${btn('checkin', '结束本次训练', 'linkbtn')}</div>`);
+  const tick = () => {
+    const seconds = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+    const el = document.querySelector('#clock');
+    if (!el) return cleanup();
+    el.textContent = Math.floor(seconds / 60) + ':' + pad(seconds % 60);
+    if (!seconds) { cleanup(); el.textContent = '继续'; }
+  };
+  tick();
+  if (endsAt > Date.now()) interval = setInterval(tick, 250);
+}
+function finishSession() {
+  const key = sessionKey;
+  checkin(key);
+}
+
+/* ---------- 打卡 ---------- */
+const PAIN = ['无', '轻微', '明显'];
+function checkin(finishedKey) {
+  cleanup();
+  const d = today();
+  if (!canLog(d)) return toast('这一天还没到，先按计划预览');
+  const old = logFor(d.day) || {};
+  const testing = PLAN_META.tests.includes(d.day);
+  const sessions = sessionsFor(d);
+  const doneBits = sessions.map(s => old.sessions?.[s.key] ? `${s.label}✓` : '').filter(Boolean).join('　');
+  modal('第 ' + d.day + ' 天打卡', `<form class="form" id="check-form"><p class="sub">${esc(d.date)}　${esc(d.kind)}${doneBits ? '　·　' + esc(doneBits) : ''}</p>
+    <label for="status">今天的执行情况</label><select id="status">${['完成','调整','跳过'].map(x => `<option ${x === (old.status || '完成') ? 'selected' : ''}>${x}</option>`).join('')}</select>
+    <div class="choice"><label>摸高（cm，选填）<input id="height" type="number" min="150" max="400" step="0.5" value="${esc(old.height || '')}" placeholder="${testing ? '今天必须测' : '有测试就填'}"></label>
+    <label>用力程度 RPE<select id="rpe">${['','5','6','7','8','9','10'].map(x => `<option value="${x}" ${String(old.rpe || '') === x ? 'selected' : ''}>${x || '—'}</option>`).join('')}</select></label></div>
+    <div class="choice"><label>疼痛（跟腱/膝/胫骨）<select id="pain">${PAIN.map(x => `<option ${x === (old.pain || '无') ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+    <label>完成情况<select id="which"><option value="">未分时段</option>${sessions.map(s => `<option value="${s.key}" ${finishedKey === s.key ? 'selected' : ''}>${s.label}${old.sessions?.[s.key] ? '（已完成）' : ''}</option>`).join('')}</select></label></div>
+    <label for="note">${testing ? '测试成绩与感受' : '训练记录（选填）'}</label>
+    <textarea id="note" maxlength="600" placeholder="${testing ? '例如：单脚 296，双脚 292，落地都稳' : '例如：深蹲 12 kg 4×6，最后一组还快'}">${esc(old.note || '')}</textarea>
+    <p class="sub">记录只存在这台电脑的浏览器里。换设备前在页底导出备份。</p>
+    <div class="dialog-actions"><button class="primary">保存打卡</button></div></form>`);
+  box.querySelector('form').onsubmit = e => {
+    e.preventDefault();
+    const heightRaw = box.querySelector('#height').value;
+    const height = heightRaw === '' ? '' : round1(Number(heightRaw));
+    if (height && !(height > 150 && height < 400)) return toast('摸高填 150～400 cm 之间');
+    const which = box.querySelector('#which').value;
+    if (testing && !height && which !== 'am' && box.querySelector('#status').value !== '跳过') return toast('测试日请填摸高；只做了微练就把“完成情况”选成微练');
+    const sessionsDone = Object.assign({}, old.sessions);
+    if (which) sessionsDone[which] = true;
+    put('log.' + d.day, {
+      status: box.querySelector('#status').value,
+      height: height || '',
+      rpe: box.querySelector('#rpe').value,
+      pain: box.querySelector('#pain').value,
+      note: box.querySelector('#note').value.trim(),
+      sessions: sessionsDone
+    });
+    if (which) put('session.' + d.day + '.' + which, null);
+    hide(); render();
+    toast(canSave ? '已保存第 ' + d.day + ' 天' : '浏览器存不了，先导出备份');
   };
 }
-function backup(){
-  const data={format:'airtime100-v1',takeoff:approach(),records:logged().map(d=>({day:d.day,...record(d.day)}))};
-  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
-  const a=document.createElement('a');a.href=url;a.download='起跳日记-'+todayISO()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+
+/* ---------- 记录管理 ---------- */
+function manage() {
+  modal('管理打卡记录', `<div class="manage"><p>记录存在当前浏览器。换设备前导出 JSON，在新设备导入即可。导入只补当前设备缺的记录。</p>
+    <div>${btn('export', '导出打卡备份', 'primary')}</div><label>导入备份 <input id="import" type="file" accept=".json,application/json"></label>
+    <p class="sub">当前记录 ${loggedDays().length} 天，含个人数据与主练跳法。</p></div>`);
+  document.querySelector('#import').onchange = async e => {
+    try {
+      const file = e.target.files[0];
+      if (!file || file.size > 500000) throw Error();
+      const data = JSON.parse(await file.text());
+      const legacy = data.format === 'airtime100-v1';
+      if (!legacy && data.format !== 'dunk100-v2') throw Error();
+      if (!Array.isArray(data.records) || data.records.length > 100) throw Error();
+      let added = 0;
+      for (const x of data.records) {
+        if (!Number.isInteger(x.day) || x.day < 1 || x.day > 100) throw Error();
+        if (!['完成','调整','跳过'].includes(x.status)) throw Error();
+        const day = DAYS[x.day - 1];
+        if (!canLog(day) || logFor(x.day)) continue;
+        const height = x.height === '' || x.height == null ? '' : round1(Number(x.height));
+        if (height && !(height > 150 && height < 400)) throw Error();
+        put('log.' + x.day, {status:x.status, height: height || '', rpe:x.rpe || '', pain:x.pain || '无', note:String(x.note || '').slice(0, 600), sessions:x.sessions || {}});
+        added++;
+      }
+      if (data.profile) put('profile', Object.assign(profile(), data.profile));
+      else if (legacy && data.takeoff) saveProfile({takeoff: data.takeoff});
+      hide(); render(); toast('已补入 ' + added + ' 天记录');
+    } catch { toast('导入失败，请选本网页导出的备份'); }
+  };
 }
-document.addEventListener('click',e=>{
-  const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.day){location.hash='day-'+b.dataset.day;return;}
-  if(b.dataset.video){showVideo([b.dataset.video],MOVES[b.dataset.video][0]);return;}
-  switch(b.dataset.action){
-    case 'start':start();break;
-    case 'stepvideo':{const s=workout(today(),approach())[Number(b.dataset.index)];showVideo(s.videos,s.title);break;}
-    case 'checkin':checkin();break;
-    case 'advance':advance();break;
-    case 'continue':delete session.until;showStep();break;
-    case 'close':hide();break;
-    case 'export':backup();break;
+function backup() {
+  const data = {
+    format: 'dunk100-v2',
+    profile: profile(),
+    records: loggedDays().map(d => ({day:d.day, ...logFor(d.day)}))
+  };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type:'application/json'}));
+  const a = document.createElement('a');
+  a.href = url; a.download = '起跳日记-' + todayISO() + '.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/* ---------- 旧版记录迁移 ---------- */
+function migrate() {
+  if (get('migrated')) return;
+  try {
+    const takeoff = localStorage.getItem(LEGACY + 'takeoff');
+    if (takeoff === 'onefoot' || takeoff === 'twofoot') saveProfile({takeoff});
+    let moved = 0;
+    for (let n = 1; n <= 100; n++) {
+      const raw = localStorage.getItem(LEGACY + 'log.' + n);
+      if (!raw) continue;
+      const old = JSON.parse(raw);
+      if (!old || !old.status || logFor(n)) continue;
+      put('log.' + n, {status:old.status, height:old.height ? round1(Number(old.height)) : '', rpe:'', pain:'无', note:String(old.note || ''), sessions:{pm:true}});
+      moved++;
+    }
+    put('migrated', true);
+    if (moved) setTimeout(() => toast('已把旧版 ' + moved + ' 天记录迁到新版'), 600);
+  } catch {}
+}
+
+/* ---------- 事件 ---------- */
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.day) { location.hash = 'day-' + b.dataset.day; return; }
+  if (b.dataset.video) { showVideo(b.dataset.video); return; }
+  switch (b.dataset.action) {
+    case 'start': start(b.dataset.key); break;
+    case 'stepvideo': {
+      const s = stepsOf(b.dataset.key)[Number(b.dataset.index)];
+      showVideo(s.videos[0]); break;
+    }
+    case 'checkin': checkin(b.dataset.key); break;
+    case 'advance': advance(); break;
+    case 'continue': delete session.until; saveSession(sessionKey, session); showStep(); break;
+    case 'close': hide(); break;
+    case 'export': backup(); break;
   }
 });
-document.querySelector('#records').onclick=manage;
-window.addEventListener('hashchange',()=>{route();window.scrollTo(0,0);});
-window.addEventListener('storage',()=>{if(!dialog.open)render();});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dialog.open&&['','#today'].includes(location.hash))route();});
+$('#records').onclick = manage;
+window.addEventListener('hashchange', () => { route(); window.scrollTo(0, 0); });
+window.addEventListener('storage', () => { if (!dialog.open) render(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !dialog.open && ['','#today'].includes(location.hash)) route(); });
+
+migrate();
 route();
