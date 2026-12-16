@@ -62,12 +62,13 @@ function microSession(day) {
   return {key: 'am', label: '工位微练', minutes: 5, note: '白天任意时间，找个没人的角落做完即可（2 个动作，5 分钟）。', steps};
 }
 
-/* ---------- 晚间主课：每个训练日 4～5 个动作，全部是上面那 9 个 ---------- */
+/* ---------- 晚间主课：全部是上面那 9 个动作 ---------- */
 function strengthA(day) {
   const p = day.params;
   return [
     warmup('strength'),
     step('背包深蹲', `${p.sqS} 组 × ${p.sqR} 次`, `负重：${p.load}。RPE 7～8，组间 120 秒；下蹲 3 秒、起身要快。最后 1 次还能保持速度才算合格。`, ['squat'], p.sqS, 120),
+    step('背包硬拉', `${p.accS} 组 × ${p.accR} 次`, `负重同上。膝微屈固定，髋向后推，背别弓，站直时夹臀。组间 120 秒。`, [], p.accS, 120),
     step('分腿蹲', `${p.split[0]} 组 × ${p.split[1]} 次/侧`, '后脚搭床沿或椅面，前腿发力站起，左右都做完算一组。', ['split'], p.split[0], 90),
     step('单脚提踵', `${p.calf[0]} 组 × ${p.calf[1]} 次/侧`, '3 秒下放，抬到最高停 1 秒。这是弹跳的发动机，别省幅度。', ['calf'], p.calf[0], 60),
     step('死虫', `${p.db[0]} 组 × ${p.db[1]} 次/侧`, '腰始终贴地，动作慢。做完拉伸股四头、髋屈肌、小腿各 30 秒。', [], p.db[0], 45)
@@ -79,6 +80,7 @@ function strengthB(day) {
   return [
     warmup('strength'),
     step('背包硬拉', `${p.sqS} 组 × ${p.sqR} 次`, `负重：${p.load}。膝微屈固定，髋向后推，背包贴腿，背别弓。RPE 7～8，组间 120 秒。`, [], p.sqS, 120),
+    step('背包深蹲', `${p.accS} 组 × ${p.accR} 次`, `负重同上，今天不用蹲到最低，重点是起身那一半要快。组间 120 秒。`, ['squat'], p.accS, 120),
     step('分腿蹲', `${p.split[0]} 组 × ${p.split[1]} 次/侧`, '今天用轻一点的重量，重点是膝盖对准脚尖、身体不晃。', ['split'], p.split[0], 90),
     step('单脚提踵', `${p.calf[0]} 组 × ${p.calf[1]} 次/侧`, '只做小腿，下放 3 秒。跟腱有酸胀就减一组。', ['calf'], p.calf[0], 60),
     step('死虫', `${p.db[0]} 组 × ${p.db[1]} 次/侧`, '呼吸别憋。做完拉伸臀部、大腿后侧各 30 秒。', [], p.db[0], 45)
@@ -89,6 +91,7 @@ function power(day) {
   const p = day.params;
   return [
     warmup('power'),
+    step('背包深蹲（力量加餐）', `${p.boost[0]} 组 × ${p.boost[1]} 次`, `用 ${p.load} 的七成左右重量，下蹲 2 秒、起身尽可能快；组间 120 秒。腿会有点沉，正常，接下来靠踮脚弹跳把弹性找回来。`, ['squat'], p.boost[0], 120),
     step('踮脚弹跳', `${p.pogo[0]} 组 × ${p.pogo[1]} 次`, '垫毛巾或瑜伽垫，膝盖几乎不弯，脚踝快速弹，落地静音。这一项专门练“触地时间”。', [], p.pogo[0], 60),
     step('摸高跳', `${p.jump[0]} 组 × ${p.jump[1]} 次`, '每组之间休 120 秒。每次全力，落地静音、站稳 3 秒再做下一次；高度掉了或落地晃，立刻结束跳跃部分。', ['jump'], p.jump[0], 120),
     step('单脚提踵', '2 组 × 12 次/侧', '跳完做，用慢速把小腿和跟腱收尾，不是练强度。', ['calf'], 2, 45),
@@ -97,8 +100,10 @@ function power(day) {
 }
 
 function speed(day) {
+  const p = day.params;
   return [
     step('动态热身', '约 8 分钟', '原地踏步 2 分钟 → 踝髋活动 → 徒手深蹲 10 次 → 2 次七成力摸高跳，把神经叫醒。', ['jump']),
+    step('背包硬拉（力量加餐）', `${p.boost[0]} 组 × ${p.boost[1]} 次`, `负重：${p.load}。膝微屈固定，髋后推、背别弓，起身时用臀部把速度带出来；组间 120 秒。`, [], p.boost[0], 120),
     step('摸高跳（原地）', '5 次 × 1', '不助跑，摆臂全力向上够同一条胶带，组间 2 分钟。5 次里取最高。', ['jump'], 5, 120),
     step('助跑摸高', '3 次 × 1', '走廊里 2～3 步助跑，用惯用脚起跳，组间 2 分钟。和原地比，哪个高就用哪个当主练跳法。', ['runjump'], 3, 120),
     step('记录', '1 分钟', '把今天最高的指尖高度记进打卡，和上周同一天比。')
@@ -106,8 +111,10 @@ function speed(day) {
 }
 
 function skill(day) {
+  const p = day.params;
   return [
     warmup('power'),
+    step('背包深蹲（力量加餐）', `${p.boost[0]} 组 × ${p.boost[1]} 次`, `用 ${p.load} 的七成左右重量，下蹲 2 秒、起身快；组间 120 秒。`, ['squat'], p.boost[0], 120),
     step('助跑摸高', '3 次 × 1', '走熟步点：大步—快踏—起跳，最后一步踏得要重、要快。组间 90 秒。', ['runjump'], 3, 90),
     step('持球按压', '5 次', '对墙把球送到胶带上方再向下按，练“手过筐”那一下。手到不了就先降 2 cm 的标记。', ['ball'], 5, 90),
     step('摸高跳', '2 组 × 2 次', '六成力，找节奏，不再追高度。落地静音。', ['jump'], 2, 90),
@@ -181,9 +188,9 @@ function weekLoad(week) {
 const TITLES = {
   strengthA: ['力量A', '深蹲主导 · 力量 A'],
   strengthB: ['力量B', '髋主导 · 力量 B'],
-  power: ['弹跳功率', '弹跳功率 · 落地与起跳'],
-  speed: ['最大摸高', '最大摸高'],
-  skill: ['持球技术', '步点与持球'],
+  power: ['弹跳功率', '弹跳功率 · 含力量加餐'],
+  speed: ['最大摸高', '最大摸高 · 含力量加餐'],
+  skill: ['持球技术', '持球技术 · 含力量加餐'],
   active: ['主动恢复', '主动恢复'],
   rest: ['全休', '全休'],
   assess: ['基线测试', '基线测试'],
@@ -192,8 +199,8 @@ const TITLES = {
 };
 
 const DURATION = {
-  strengthA: '40～45', strengthB: '40～45', power: '30～35', speed: '30～35',
-  skill: '25～30', active: '20～25', rest: '—', assess: '30～35', test: '30～35', challenge: '30～40'
+  strengthA: '45～50', strengthB: '45～50', power: '40～45', speed: '35～40',
+  skill: '30～35', active: '20～25', rest: '—', assess: '30～35', test: '30～35', challenge: '30～40'
 };
 
 const RPE = {
@@ -226,26 +233,27 @@ const MILESTONE = {
   100: '终点线：先摸到 3.05 m，再按 2.90 m → 3.05 m 的顺序试扣。'
 };
 
-/* 每周期的组次。9 个动作共用一张参数表，减量周和收尾日在此基础上减。 */
+/* 每周期的组次。9 个动作共用一张参数表，减量周和收尾日在此基础上减。
+   sqS/sqR：力量日主项；accS/accR：力量日第二项；boost：跳跃日的 3 组力量加餐。 */
 const PARAMS = {
-  1: {sqS:3, sqR:8, split:[3,10], calf:[3,12], db:[3,8], pogo:[2,15], jump:[4,3],
-      load:'自重，或 5～8 kg 背包'},
-  2: {sqS:4, sqR:6, split:[3,8], calf:[3,15], db:[3,10], pogo:[3,20], jump:[5,3],
-      load:'8～14 kg 背包（书或水瓶）'},
-  3: {sqS:4, sqR:5, split:[3,6], calf:[4,15], db:[3,12], pogo:[3,20], jump:[5,3],
-      load:'14～20 kg 背包；单腿动作放主项'},
-  4: {sqS:2, sqR:4, split:[2,6], calf:[2,12], db:[2,8], pogo:[2,15], jump:[3,2],
-      load:'维持重量，速度优先'}
+  1: {sqS:4, sqR:8, accS:3, accR:8, split:[3,10], calf:[3,12], db:[3,8], pogo:[2,15], jump:[4,3], boost:[2,5],
+      load:'10～15 kg 背包（书 + 水瓶）'},
+  2: {sqS:5, sqR:6, accS:3, accR:6, split:[3,8], calf:[3,15], db:[3,10], pogo:[3,20], jump:[5,3], boost:[3,5],
+      load:'15～22 kg 背包（尽量装满）'},
+  3: {sqS:5, sqR:5, accS:3, accR:5, split:[3,6], calf:[4,15], db:[3,12], pogo:[3,20], jump:[5,3], boost:[3,4],
+      load:'22～30 kg 背包（塞满，抱稳）'},
+  4: {sqS:3, sqR:4, accS:2, accR:5, split:[2,6], calf:[2,12], db:[2,8], pogo:[2,15], jump:[3,2], boost:[1,4],
+      load:'维持 20 kg 左右，速度优先'}
 };
 
 function planFocus(plan, p) {
-  const [spS, spR] = p.split, [poS, poR] = p.pogo, [jS, jR] = p.jump;
+  const [spS, spR] = p.split, [poS, poR] = p.pogo, [jS, jR] = p.jump, [boS, boR] = p.boost;
   switch (plan) {
-    case 'strengthA': return `背包深蹲 ${p.sqS}×${p.sqR} · 分腿蹲 ${spS}×${spR} · 单脚提踵 ${p.calf[0]}×${p.calf[1]} · 死虫 ${p.db[0]}×${p.db[1]}`;
-    case 'strengthB': return `背包硬拉 ${p.sqS}×${p.sqR} · 分腿蹲（轻）${spS}×${spR} · 单脚提踵 ${p.calf[0]}×${p.calf[1]} · 死虫 ${p.db[0]}×${p.db[1]}`;
-    case 'power': return `踮脚弹跳 ${poS}×${poR} · 摸高跳 ${jS}×${jR} · 单脚提踵 2×12 · 死虫 2×10`;
-    case 'speed': return '热身 + 2 次试跳 · 原地摸高跳 5×1 · 助跑摸高 3×1 · 记录';
-    case 'skill': return '助跑摸高 3×1 · 持球按压 5 次 · 摸高跳 2×2 · 死虫 2×10';
+    case 'strengthA': return `背包深蹲 ${p.sqS}×${p.sqR} · 背包硬拉 ${p.accS}×${p.accR} · 分腿蹲 ${spS}×${spR} · 单脚提踵 ${p.calf[0]}×${p.calf[1]} · 死虫 ${p.db[0]}×${p.db[1]}`;
+    case 'strengthB': return `背包硬拉 ${p.sqS}×${p.sqR} · 背包深蹲 ${p.accS}×${p.accR} · 分腿蹲（轻）${spS}×${spR} · 单脚提踵 ${p.calf[0]}×${p.calf[1]} · 死虫 ${p.db[0]}×${p.db[1]}`;
+    case 'power': return `力量加餐 深蹲 ${boS}×${boR} · 踮脚弹跳 ${poS}×${poR} · 摸高跳 ${jS}×${jR} · 单脚提踵 2×12 · 死虫 2×10`;
+    case 'speed': return `力量加餐 硬拉 ${boS}×${boR} · 原地摸高跳 5×1 · 助跑摸高 3×1 · 记录`;
+    case 'skill': return `力量加餐 深蹲 ${boS}×${boR} · 助跑摸高 3×1 · 持球按压 5 次 · 摸高跳 2×2 · 死虫 2×10`;
     case 'active': return '步行 15～20 分钟 · 踝髋活动度 8 分钟 · 提踵等长 2×30 秒';
     case 'rest': return '全休 · 走路即可 · 睡够 7.5 小时';
     case 'assess': return '站立摸高 · 原地摸高跳 3 次 · 助跑摸高 3 次';
@@ -256,30 +264,36 @@ function planFocus(plan, p) {
 }
 
 function planCue(plan, day) {
-  const p = day.params, s = p.sqS, r = p.sqR, [spS, spR] = p.split, [poS, poR] = p.pogo, [jS, jR] = p.jump;
+  const p = day.params, s = p.sqS, r = p.sqR, [spS, spR] = p.split, [poS, poR] = p.pogo, [jS, jR] = p.jump, [boS, boR] = p.boost;
   switch (plan) {
     case 'strengthA':
       return `① 动态热身 6 分钟（原地踏步、踝髋活动、徒手深蹲 10 次、提踵 15 次）。` +
         `② 背包深蹲 ${s} 组 × ${r} 次（${p.load}），RPE 7～8，组间 120 秒；下蹲 3 秒、起身要快。` +
-        `③ 分腿蹲 ${spS} 组 × ${spR} 次/侧，后脚搭床沿，组间 90 秒。` +
-        `④ 单脚提踵 ${p.calf[0]} 组 × ${p.calf[1]} 次/侧，3 秒下放，组间 60 秒。` +
-        `⑤ 死虫 ${p.db[0]} 组 × ${p.db[1]} 次/侧，然后拉伸收尾。`;
+        `③ 背包硬拉 ${p.accS} 组 × ${p.accR} 次，髋向后推、背别弓，组间 120 秒。` +
+        `④ 分腿蹲 ${spS} 组 × ${spR} 次/侧，后脚搭床沿，组间 90 秒。` +
+        `⑤ 单脚提踵 ${p.calf[0]} 组 × ${p.calf[1]} 次/侧，3 秒下放，组间 60 秒。` +
+        `⑥ 死虫 ${p.db[0]} 组 × ${p.db[1]} 次/侧，然后拉伸收尾。`;
     case 'strengthB':
       return `① 热身同力量 A。② 背包硬拉 ${s} 组 × ${r} 次：膝微屈、髋后移、背别弓，组间 120 秒。` +
-        `③ 分腿蹲 ${spS} 组 × ${spR} 次/侧（今天轻一点，重点是膝盖不内扣），组间 90 秒。` +
-        `④ 单脚提踵 ${p.calf[0]} 组 × ${p.calf[1]} 次/侧，组间 60 秒。⑤ 死虫 ${p.db[0]} 组 × ${p.db[1]} 次/侧。`;
+        `③ 背包深蹲 ${p.accS} 组 × ${p.accR} 次，起身那一半要快，组间 120 秒。` +
+        `④ 分腿蹲 ${spS} 组 × ${spR} 次/侧（今天轻一点，重点是膝盖不内扣），组间 90 秒。` +
+        `⑤ 单脚提踵 ${p.calf[0]} 组 × ${p.calf[1]} 次/侧，组间 60 秒。⑥ 死虫 ${p.db[0]} 组 × ${p.db[1]} 次/侧。`;
     case 'power':
-      return `① 热身 6 分钟 + 2 组各 15 次踮脚弹跳（踝关节是弹簧，膝盖几乎不弯）。` +
-        `② 踮脚弹跳 ${poS} 组 × ${poR} 次，垫毛巾，落地静音，组间 60 秒。` +
-        `③ 摸高跳 ${jS} 组 × ${jR} 次，每次全力，组间 120 秒；落地声大或晃，就少做一组。` +
-        `④ 单脚提踵 2 组 × 12 次/侧收尾，⑤ 死虫 2 组 × 10 次/侧。`;
+      return `① 热身 6 分钟 + 2 组各 15 次踮脚弹跳。` +
+        `② 力量加餐：背包深蹲 ${boS} 组 × ${boR} 次（约七成重量，起身要快），组间 120 秒。` +
+        `③ 踮脚弹跳 ${poS} 组 × ${poR} 次，垫毛巾，落地静音，组间 60 秒。` +
+        `④ 摸高跳 ${jS} 组 × ${jR} 次，每次全力，组间 120 秒；落地声大或晃，就少做一组。` +
+        `⑤ 单脚提踵 2 组 × 12 次/侧收尾，⑥ 死虫 2 组 × 10 次/侧。`;
     case 'speed':
-      return '① 热身 8 分钟，加 2 次七成力摸高跳。② 原地摸高跳 5 次 × 1，全力够同一条胶带，组间 2 分钟，取最高。' +
-        '③ 助跑摸高 3 次 × 1（走廊 2～3 步），组间 2 分钟。④ 把最高的指尖高度记进打卡。';
+      return `① 热身 8 分钟，加 2 次七成力摸高跳。` +
+        `② 力量加餐：背包硬拉 ${boS} 组 × ${boR} 次（${p.load}），起身要用臀带速度，组间 120 秒。` +
+        `③ 原地摸高跳 5 次 × 1，全力够同一条胶带，组间 2 分钟，取最高。` +
+        `④ 助跑摸高 3 次 × 1（走廊 2～3 步），组间 2 分钟。⑤ 把最高的指尖高度记进打卡。`;
     case 'skill':
-      return '① 热身 8 分钟。② 助跑摸高 3 次 × 1，步点固定：大步—快踏—起跳，组间 90 秒。' +
-        '③ 持球按压 5 次：对墙把球送到胶带上方再向下按，练“手过筐”。④ 摸高跳 2 组 × 2 次，六成力找节奏。' +
-        '⑤ 死虫 2 组 × 10 次/侧收尾。有球场就把 ③ 换成低筐试扣 4～6 次。';
+      return `① 热身 8 分钟。② 力量加餐：背包深蹲 ${boS} 组 × ${boR} 次（约七成重量），组间 120 秒。` +
+        `③ 助跑摸高 3 次 × 1，步点固定：大步—快踏—起跳，组间 90 秒。` +
+        `④ 持球按压 5 次：对墙把球送到胶带上方再向下按，练“手过筐”。⑤ 摸高跳 2 组 × 2 次，六成力找节奏。` +
+        `⑥ 死虫 2 组 × 10 次/侧收尾。有球场就把 ④ 换成低筐试扣 4～6 次。`;
     case 'active':
       return '① 步行 15～20 分钟，强度以能正常说话为准。② 踝背屈靠墙 10 次/侧、髋屈肌拉伸 30 秒/侧、' +
         '胸椎旋转 8 次/侧，各 2 轮。③ 提踵等长 2 组 × 30 秒。④ 睡够 7.5 小时，蛋白质按 1.6 g/kg 吃够。';
@@ -316,18 +330,21 @@ function buildDays() {
 
     const src = PARAMS[block];
     const p = {
-      sqS: src.sqS, sqR: src.sqR, split: [...src.split], calf: [...src.calf],
-      db: [...src.db], pogo: [...src.pogo], jump: [...src.jump], load: src.load
+      sqS: src.sqS, sqR: src.sqR, accS: src.accS, accR: src.accR,
+      split: [...src.split], calf: [...src.calf], db: [...src.db],
+      pogo: [...src.pogo], jump: [...src.jump], boost: [...src.boost], load: src.load
     };
     if (deload) {
       p.sqS = Math.max(2, p.sqS - 1);
+      p.accS = Math.max(1, p.accS - 1);
       p.split = [Math.max(2, p.split[0] - 1), p.split[1]];
       p.pogo = [Math.max(2, p.pogo[0] - 1), p.pogo[1]];
       p.jump = [Math.max(2, p.jump[0] - 1), p.jump[1]];
+      p.boost = [Math.max(1, p.boost[0] - 1), p.boost[1]];
     }
     if (taper) {
-      p.sqS = 2; p.sqR = 4; p.split = [2, 6]; p.calf = [2, 12]; p.db = [2, 8];
-      p.pogo = [1, 10]; p.jump = [2, 2];
+      p.sqS = 2; p.sqR = 4; p.accS = 2; p.accR = 4; p.split = [2, 6]; p.calf = [2, 12]; p.db = [2, 8];
+      p.pogo = [1, 10]; p.jump = [2, 2]; p.boost = [1, 3];
     }
 
     /* 跳跃接触 = 每个落地算一次 */
