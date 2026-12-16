@@ -1,8 +1,8 @@
 'use strict';
 const $ = s => document.querySelector(s);
-const main = $('#main'), dialog = $('#panel'), box = $('#dialog-inside');
+const main = $('#main'), dialog = $('#panel'), box = $('#dialog-inside'), stageEl = $('#stage');
 const KEY = 'dunk100.v2.', LEGACY = 'airtime100.20261215.';
-let selected, tab, session, sessionKey, interval, endsAt, toastTimer, canSave = true;
+let selected, tab, toastTimer, canSave = true;
 const memory = new Map();
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -37,54 +37,43 @@ function canLog(d) { return d.date <= todayISO(); }
 const DEFAULT_PROFILE = {standing:235, rim:305, ball:'3号', takeoff:'onefoot'};
 function profile() { return Object.assign({}, DEFAULT_PROFILE, get('profile') || {}); }
 function saveProfile(patch) { put('profile', Object.assign(profile(), patch)); }
-
 function bestHeight() {
   const values = DAYS.map(d => Number(logFor(d.day)?.height)).filter(h => h > 0);
   return values.length ? Math.max(...values) : null;
 }
-function jumpOf() {
-  const best = bestHeight(), p = profile();
-  return best ? round1(best - p.standing) : null;
-}
+function jumpOf() { const best = bestHeight(), p = profile(); return best ? round1(best - p.standing) : null; }
 function targetHand() { return profile().rim + 15; }
-function toTarget() {
-  const best = bestHeight();
-  return best ? round1(targetHand() - best) : null;
-}
+function toTarget() { const best = bestHeight(); return best ? round1(targetHand() - best) : null; }
 
 function btn(action, title, cls = 'secondary', extra = '') {
   return `<button type="button" class="${cls}" data-action="${action}" ${extra}>${title}</button>`;
 }
-function cleanup() { clearInterval(interval); interval = null; }
 function hide() { if (dialog.open) dialog.close(); }
 function modal(title, body) {
   box.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">${esc(title)}</h2>${btn('close','×','close','aria-label="关闭"')}</div>${body}`;
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
 }
-dialog.addEventListener('close', () => { cleanup(); session = null; sessionKey = null; box.innerHTML = ''; });
+dialog.addEventListener('close', () => { box.innerHTML = ''; });
 
 function today() { return DAYS[selected - 1]; }
-function approach() { return get('profile')?.takeoff === 'twofoot' ? 'twofoot' : 'onefoot'; }
 function watch(id, autoplay = false) {
   const m = MOVES[id];
   return `<video class="player" controls loop muted playsinline ${autoplay ? 'autoplay' : ''} preload="metadata" aria-label="${esc(m.name)}动作示意"><source src="videos/${m.file || id}.mp4" type="video/mp4"></video>`;
 }
-function videoTabs(ids, active) {
-  return ids.length > 1 ? `<div class="vidtabs">${ids.map((id,i) => `<button class="smallbtn" data-vidindex="${i}" aria-pressed="${i === active}">${esc(MOVES[id].name)}</button>`).join('')}</div>` : '';
-}
-function wireVideos(ids, cb) { box.querySelectorAll('[data-vidindex]').forEach(b => b.onclick = () => cb(Number(b.dataset.vidindex))); }
 function showVideo(id) {
   const m = MOVES[id];
-  modal(m.name, (m.video ? watch(id, true) : '') + `<p class="dose">${esc(m.tag)}</p><p class="cue">${esc(m.cue)}</p>${m.video ? '<p class="sub">无声动作示意，可循环观看。</p>' : '<p class="sub">这个动作没有视频，按上面的要点做，慢一点比做错好。</p>'} `);
+  modal(m.name, (m.video ? watch(id, true) : '') + `<p class="dose">${esc(m.tag)}</p><p class="cue">${esc(m.cue)}</p>${m.video ? '<p class="sub">无声动作示意，可循环观看。</p>' : '<p class="sub">这个动作没有视频，按上面的要点做，慢一点比做错好。</p>'}`,);
 }
 function pageHead(title, caption) {
   return `<div class="pagehead"><h1>${esc(title)}</h1><span class="date">${esc(caption)}</span></div>`;
 }
+function sessionState(day, key) { return get('session.' + day + '.' + key); }
 
 /* ---------- 路由 ---------- */
 function route() {
   if (dialog.open) hide();
+  if (P) closePlayer(true);
   const hash = location.hash.slice(1);
   tab = ['calendar','library','goals'].includes(hash) ? hash : 'today';
   selected = /^day-(\d{1,3})$/.test(hash) ? Math.min(100, Math.max(1, Number(hash.slice(4)))) : dayNow();
@@ -101,6 +90,20 @@ function render() {
 }
 
 /* ---------- 训练台 ---------- */
+function targetSession(d, log) {
+  const ss = sessionsFor(d);
+  const pm = ss.find(s => s.key === 'pm'), am = ss.find(s => s.key === 'am');
+  if (pm && !log?.sessions?.pm) return {s: pm, fresh: false};
+  if (am && !log?.sessions?.am) return {s: am, fresh: false};
+  return {s: pm || ss[0], fresh: true};
+}
+function goLabel(s, fresh) {
+  if (fresh) return '再练一遍';
+  const st = sessionState(s.day || selected, s.key);
+  if (st && !st.finished && Number.isInteger(st.index)) return `继续跟练 · 第 ${st.index + 1} 步`;
+  return `▶　开始跟练 · ${s.label}`;
+}
+
 function dayView() {
   const d = today(), log = logFor(d.day), isToday = d.date === todayISO();
   const future = d.date > todayISO();
@@ -112,10 +115,15 @@ function dayView() {
   const plannedLoad = weekLoad(week);
   const doneLoad = weekDays.reduce((sum, x) => sum + (logFor(x.day)?.status && logFor(x.day).status !== '跳过' ? x.contacts : 0), 0);
   const minutes = sessions.reduce((sum, s) => sum + (parseInt(s.minutes) || 0), 0);
+  const tg = targetSession(d, log);
+  const allDone = sessions.every(s => log?.sessions?.[s.key]);
+  const cta = future ? btn('go', '到当天才能跟练', 'primary big', 'disabled')
+    : allDone ? btn('go', '✓ 今日已完成 · 再练一遍', 'secondary big', `data-key="${tg.s.key}" data-fresh="1"`)
+    : `<button type="button" class="primary big" data-action="go" data-key="${tg.s.key}" data-fresh="${tg.fresh ? 1 : 0}">${emptyStart(tg, d)}</button>`;
 
   main.innerHTML = pageHead(isToday ? '今日训练' : '训练详情', `${d.date.replaceAll('-','.')}　${d.weekday}　第 ${d.week} 周`)
   + `<div class="topgrid"><section class="hero"><div>
-      <div class="hero-meta"><span class="pill">DAY ${pad(d.day)}</span><span>${esc(stage(d.day))}</span>${d.deload ? '<span class="flag">减量周</span>' : ''}</div>
+      <div class="hero-meta"><span class="pill">DAY ${pad(d.day)}</span><span>${esc(stage(d.day))}</span>${d.deload ? '<span class="flag">减量周</span>' : ''}${d.taper ? '<span class="flag">收尾周</span>' : ''}</div>
       <h2>${esc(d.title)}</h2>
       <p class="info">${esc(d.place)}　/　${sessions.length > 1 ? '两段共' : ''}约 ${minutes} 分钟</p>
       <div class="chips">
@@ -125,14 +133,14 @@ function dayView() {
       </div>
       <p class="track">${best ? `当前摸高 <b>${best} cm</b>　·　弹跳约 <b>${jumpOf()} cm</b>${diff > 0 ? `　·　距扣篮还差 <b>${diff} cm</b>` : '　·　<em>已够到扣篮高度，去试</em>'}` : '还没测基线：第 1 天先量站立摸高和两种起跳。'}</p>
     </div>
-    <div class="actions">${btn('checkin', future ? '到当天才能打卡' : log ? '修改今日打卡' : '直接打卡', log ? 'secondary' : 'primary', future ? 'disabled' : '')}
+    <div class="actions">${cta}${btn('checkin', allDone ? '修改今日打卡' : '直接打卡', 'secondary', future ? 'disabled' : '')}
     ${!isToday ? '<a class="text-btn" href="#today">回到今天</a>' : ''}
-    ${future ? '<span class="sub">未来日期可预览，到当天开放打卡</span>' : ''}</div></section>
+    ${future ? '<span class="sub">未来日期可预览，到当天开放跟练和打卡</span>' : '<span class="sub">点开练后按提示做，计时到了会自动切到下一个动作</span>'}</div></section>
     <aside class="progressbox"><div><h2>我的百日进度</h2><div class="progressnum">${total}<small> / 100 天</small></div>
     <div class="progbar"><i style="width:${total}%"></i></div><p class="sub">已完成训练与恢复打卡</p></div>
     <div class="loadbox"><div class="weekhead"><b>本周负荷</b><span>${doneLoad} / ${plannedLoad} 次接触</span></div>
     <div class="progbar small"><i style="width:${plannedLoad ? Math.min(100, doneLoad / plannedLoad * 100) : 0}%"></i></div>
-    <p class="sub">计划上限 ${PLAN_META.cap} 次/周，含踮脚弹跳、摸高跳、助跑跳</p></div>
+    <p class="sub">建议上限 ${PLAN_META.cap} 次/周（NSCA 中级单次 100～120 次，本计划拆到一周）</p></div>
     <div><div class="weekhead"><b>第 ${week} 周</b><a href="#calendar">全部日历 ↗</a></div><div class="week-grid">${weekDays.map(x => `<button data-day="${x.day}" class="${x.day === d.day ? 'selected ' : ''}${logFor(x.day) ? 'logged' : ''}" aria-label="${x.date} ${x.kind}">${x.weekday.slice(1)}<b>${x.date.slice(-2)}</b></button>`).join('')}</div></div></aside></div>`
 
   + `<div class="sectionhead"><h2>今天怎么练</h2><span class="sub">${sessions.map(s => s.label).join(' + ')}</span></div>`
@@ -145,21 +153,29 @@ function dayView() {
   + `<details class="safety" ${isToday ? 'open' : ''}><summary>当日要点、加量规则与安全线</summary>
       <p>${esc(d.cue)}</p>
       ${d.milestone ? `<p class="milestone">${esc(d.milestone)}</p>` : ''}
-      <p><b>加量：</b>一组做完还能再做 1～2 次，才加重量或加次数。背包一次加 1～2 kg，别一次加 5 kg。</p>
+      <p><b>加量：</b>一组做完还能再做 1～2 次（留 1～2 次余力），才加重量或加次数。背包一次加 1～2 kg，别一次加 5 kg。</p>
       <p><b>减量：</b>连续两天起床时小腿发紧、跟腱按压有酸胀，就把跳跃日改成主动恢复，力量日照做。</p>
       <p><b>停：</b>落地站不稳、连续两跳明显变低、跟腱或膝盖下方刺痛——当天跳跃立刻结束。疼痛持续 3 天、肿胀或影响走路，找运动医学或康复科评估，别自己扛。</p>
     </details>`;
 }
 
+/* CTA 文案：先算一次，避免在模板里写复杂表达式 */
+function emptyStart(tg) {
+  if (tg.fresh) return '再练一遍';
+  const st = sessionState(selected, tg.s.key);
+  if (st && !st.finished && Number.isInteger(st.index)) return `继续跟练 · 第 ${st.index + 1} 步`;
+  return `▶　开始跟练 · ${tg.s.label}`;
+}
+
 function sessionCard(d, s, log, future) {
   const done = !!log?.sessions?.[s.key];
-  const state = get('session.' + d.day + '.' + s.key);
+  const state = sessionState(d.day, s.key);
   const started = state && !state.finished;
   const label = done ? '已完成' : started ? '▶　继续' : '▶　开始';
   return `<article class="session ${done ? 'is-done' : ''}">
     <header><div><h3>${esc(s.label)}<small>${s.minutes === '—' ? '休息' : '约 ' + s.minutes + ' 分钟'}</small></h3>
     <p class="sub">${esc(s.note || (s.key === 'am' ? '白天任意时间，5 分钟做完' : '热身、主项、收尾按顺序做，组间按提示休息'))}</p></div>
-    <div class="session-act">${done ? '<span class="badge">✓ 完成</span>' : future ? '<span class="sub">预览日</span>' : btn('start', label, 'primary', `data-key="${s.key}"`)}</div></header>
+    <div class="session-act">${done ? '<span class="badge">✓ 完成</span>' : future ? '<span class="sub">预览日</span>' : btn('go', label, 'primary', `data-key="${s.key}" data-fresh="0"`)}</div></header>
     <details ${s.key === 'pm' ? 'open' : ''}><summary>动作清单 · ${s.steps.length} 个${done ? '（已记录）' : ''}</summary>
       <div class="exercise-list flat">${s.steps.map((x, i) => `<div class="exercise-row"><span class="stepnum">${pad(i + 1)}</span>
         <div class="stepcopy"><b>${esc(x.title)}</b><p>${esc(x.dose)}</p></div>
@@ -190,6 +206,23 @@ function library() {
 }
 
 /* ---------- 目标页 ---------- */
+const GATES = [[29, 5], [57, 10], [85, 16], [100, 25]];
+function gatesHTML() {
+  const p = profile(), best = bestHeight();
+  const gain = best ? round1(best - p.standing) : null;
+  return GATES.map(([d, g]) => {
+    const date = DAYS[d - 1].date.slice(5).replace('-', '.');
+    let cls = 'wait', txt = '待测试';
+    if (gain !== null) {
+      if (gain >= g) { cls = 'ok'; txt = '✓ 过关'; }
+      else { cls = 'miss'; txt = `差 ${round1(g - gain)} cm`; }
+    }
+    const passed = DAYS[d - 1].date <= todayISO();
+    if (!passed && gain === null) txt = '未到';
+    return `<div class="gate"><b>D${d}</b><span>${date}　弹跳要 +${g} cm（摸高 ${round1(p.standing + g)}）</span><span class="${cls}">${txt}</span></div>`;
+  }).join('');
+}
+
 function goalsPage() {
   const p = profile(), best = bestHeight(), jump = jumpOf(), diff = toTarget();
   const showDiff = p.rim + 15;
@@ -201,13 +234,17 @@ function goalsPage() {
   + `<div class="sectionhead"><h2>三级别目标</h2><span class="sub">按难度排序，达成一个算一个</span></div>
     <div class="tiergrid">
       <div class="tier"><span>① 摸筐</span><b>摸高 305 cm</b><p>弹跳约 ${305 - p.standing} cm。多数人 8～12 周能摸到，算“能跳”的门槛。</p></div>
-      <div class="tier"><span>② 小球扣</span><b>摸高 315～320 cm</b><p>弹跳约 ${315 - p.standing}～${320 - p.standing} cm。3 号或 5 号球从侧面按进，100 天的主目标。</p></div>
+      <div class="tier"><span>② 小球扣</span><b>摸高 315～320 cm</b><p>弹跳约 ${315 - p.standing}～${320 - p.standing} cm。3 号或 5 号球从侧面按进，100 天主目标。</p></div>
       <div class="tier"><span>③ 标准球扣</span><b>摸高 325 cm 以上</b><p>弹跳约 ${325 - p.standing} cm。7 号球要抓得住、举得稳，通常需要更长时间。</p></div>
     </div>`
 
+  + `<div class="sectionhead"><h2>进度门槛 · 是否在扣篮节奏上</h2><span class="sub">每次测试日填了摸高，这里自动更新</span></div>
+    <div class="gates">${gatesHTML()}</div>
+    <p class="sub" style="margin-top:8px">门槛按“100 天能扣篮”的节奏设：D29 +5、D57 +10、D85 +16、D100 +25 cm。差 3 cm 以内：背包加 2 kg、睡够 7.5 小时、复合组加 1 轮。差 6 cm 以上：把目标改成摸筐（+10～12 cm），周期拉长到 5～6 个月，别硬上标准筐伤肩伤膝。</p>`
+
   + `<div class="sectionhead"><h2>现实预期</h2><span class="sub">这句不能省</span></div>
-    <div class="notebox"><p>100 天、每周 5 练，多数 20～35 岁、有运动基础的人能涨 <b>10～18 cm</b> 弹跳；少数对训练反应好的人能到 20 cm 上下。从 55 cm 到扣篮需要的 80～85 cm，是 <b>25～30 cm</b> 的跨度——没有任何训练计划能保证这个结果。</p>
-    <p>所以计划的目标顺序是：<b>先稳定摸到 3.05 m 筐，再用 3 号球在 3.05 m 上扣进，最后才谈 7 号球。</b>第 85 天摸高没到 300 cm，就老实把第 100 天改成“摸筐 + 低筐扣”，别硬上标准筐伤肩伤膝。</p></div>`
+    <div class="notebox"><p>100 天、每周 5 练，多数 20～35 岁、有运动基础的人能涨 <b>10～18 cm</b> 弹跳；少数对训练反应好的人能到 20 cm 上下。从 55 cm 到扣篮需要的 80～85 cm，是 <b>25～30 cm</b> 的跨度——<b>没有任何训练计划能保证你扣篮</b>，谁保证谁是在骗你。</p>
+    <p>这份计划能做的是把概率拉到最高：重力量（NSCA 建议 80～89% 强度、5 组、6～8 次、组间 3～4 分钟）、复合组（重蹲后立刻起跳）、足量但有上限的跳跃接触（每周 140～175 次，上限 180），再加上睡眠和蛋白。计划的目标顺序是：<b>先稳定摸到 3.05 m 筐，再用 3 号球在 3.05 m 上扣进，最后才谈 7 号球。</b></p></div>`
 
   + `<div class="sectionhead"><h2>我的数据</h2><span class="sub">改了自动重算</span></div>
     <form class="form profile" id="profile-form">
@@ -224,18 +261,18 @@ function goalsPage() {
 
   + `<div class="sectionhead"><h2>执行规则</h2><span class="sub">比计划表更重要</span></div>
     <div class="rules"><ul>
-      <li><b>每周 5 练 + 1 主动恢复 + 1 全休。</b>第 4、8、12 周自动减量，最后 9 天只留两次轻课。</li>
-      <li><b>力量每周 24～28 组。</b>周一、周四各 10 组（主项 + 第二项 + 分腿蹲）；周二、周五、周六在跳跃前先做 2～3 组力量加餐，约七成重量、起身要快。</li>
-      <li><b>跳跃接触 ≤ ${PLAN_META.cap} 次/周。</b>踮脚弹跳每落地一次算一次。超了就把技术日换成上肢和核心。</li>
-      <li><b>力量永远留 1～2 次余力。</b>RPE 7～8，不做力竭组。弹跳靠速度，不靠酸。</li>
-      <li><b>加量只看两件事：</b>动作稳、第二天不酸。两条都满足才加 1～2 kg 或加 1 次。</li>
+      <li><b>每周 5 练 + 1 主动恢复 + 1 全休。</b>周一、周四重力量；周二弹性与最大摸高；周五助跑技术；周六“重蹲 + 立刻起跳”复合组。第 4、8、12 周自动减量。</li>
+      <li><b>力量：每周 23～26 组。</b>周一 10～11 组（深蹲主项 + 硬拉 + 分腿蹲）、周四 8～9 组（分腿蹲主项 + 硬拉 + 速度深蹲）、周六复合组 3～5 轮。重力量组间休 3 分钟，留 1～2 次余力（RPE 8）。</li>
+      <li><b>跳跃：每周 140～175 次接触，上限 ${PLAN_META.cap}。</b>每次跳跃之间休 2～2 分半，宁少勿滥；高度掉了、落地响或晃，当天跳跃立刻结束。</li>
+      <li><b>复合组是核心：</b>重蹲完放下背包、不休息立刻跳，练的是“把力量瞬间放出来”的能力（对比训练）。</li>
+      <li><b>落地弹起从 20 cm 起步：</b>第 2 周期 25 cm、第 3 周期 30 cm；每个落地静音、膝盖不内扣才加高度。</li>
       <li><b>睡 7.5 小时，蛋白 1.6 g/kg。</b>练得对但睡不够，100 天最多涨一半。</li>
       <li><b>疼痛规则：</b>跟腱、膝盖下方、胫骨刺痛就停跳跃；持续 3 天或影响走路，去看运动医学。</li>
     </ul></div>`
 
-  + `<div class="sectionhead"><h2>宿舍装备</h2><span class="sub">一个背包就够</span></div>
-    <div class="equip"><span>结实的背包（书 + 水瓶，可加到 25～30 kg）</span><span>床沿或一把结实椅子</span><span>一条毛巾或瑜伽垫（减噪 + 垫脚）</span><span>胶带一卷（墙上贴摸高线）</span><span>3 号 / 5 号球，或一个枕头</span><span>走廊 3 步的助跑空间（约 3 米）</span></div>
-    <p class="sub">9 个训练动作全部在宿舍完成，不需要球场、不需要去健身房；晚上十点后把踮脚弹跳和摸高跳换成提踵与核心，别吵室友。</p>`;
+  + `<div class="sectionhead"><h2>宿舍装备</h2><span class="sub">一个背包 + 一个台阶</span></div>
+    <div class="equip"><span>结实的背包（书 + 水瓶，可加到 25～30 kg）</span><span>床沿或一把结实椅子</span><span>一个结实的台阶或矮凳（20 至 30 cm 高，用来做落地弹起）</span><span>一条毛巾或瑜伽垫（减噪 + 垫脚）</span><span>胶带一卷（墙上贴摸高线）</span><span>3 号 / 5 号球，或一个枕头</span><span>走廊 3 步的助跑空间（约 3 米）</span></div>
+    <p class="sub">10 个训练动作全部在宿舍和走廊完成，不需要球场、不需要去健身房；晚上十点后把踮脚弹跳、摸高跳、落地弹起换成提踵与核心，别吵室友。</p>`;
 
   $('#profile-form').onsubmit = e => {
     e.preventDefault();
@@ -271,73 +308,9 @@ function chart() {
   </svg>`;
 }
 
-/* ---------- 跟练 ---------- */
-function stepsOf(key) {
-  return sessionsFor(today()).find(s => s.key === key)?.steps || [];
-}
-function saveSession(key, val) { put('session.' + selected + '.' + key, val); }
-function start(key) {
-  const d = today();
-  if (!canLog(d)) return;
-  sessionKey = key;
-  const steps = stepsOf(key);
-  const old = get('session.' + selected + '.' + key);
-  session = old && Number.isInteger(old.index) ? {...old} : {index:0, round:1, takeoff:approach()};
-  if (!steps[session.index]) { session.index = 0; session.round = 1; }
-  if (session.finished) { session = {index:0, round:1}; }
-  if (session.until > Date.now()) rest(); else showStep(0);
-}
-function showStep(vid = 0) {
-  cleanup();
-  const steps = stepsOf(sessionKey), s = steps[session.index];
-  if (!s) return checkin();
-  saveSession(sessionKey, session);
-  const id = s.videos[vid];
-  const unit = ['jump','runjump','ball'].includes(s.videos[0]) ? '跳' : '组';
-  modal(s.title, `<p class="sub">${esc(sessionsFor(today()).find(x => x.key === sessionKey).label)}　第 ${session.index + 1} / ${steps.length} 个动作${s.rounds > 1 ? `　·　第 ${session.round} / ${s.rounds} ${unit}` : ''}</p>
-    ${id ? watch(id, true) + videoTabs(s.videos, vid) : ''}
-    <p class="dose">${esc(s.dose)}</p><p class="cue">${esc(s.tip)}</p>
-    <div class="dialog-actions">${btn('advance', s.rounds > 1 ? `完成这一${unit}` : '完成这个动作', 'primary')}${btn('checkin', '按实际情况结束', 'linkbtn')}</div>`);
-  if (id) wireVideos(s.videos, i => showStep(i));
-}
-function advance() {
-  const steps = stepsOf(sessionKey), s = steps[session.index];
-  if (session.round < s.rounds) session.round++;
-  else { session.index++; session.round = 1; }
-  if (session.index >= steps.length) {
-    session.finished = true;
-    session.index = steps.length - 1;
-    saveSession(sessionKey, session);
-    finishSession();
-    return;
-  }
-  if (s.rest) { session.until = Date.now() + s.rest * 1000; saveSession(sessionKey, session); rest(); }
-  else showStep();
-}
-function rest() {
-  cleanup(); endsAt = session.until;
-  const next = stepsOf(sessionKey)[session.index];
-  modal('组间休息', `<div class="timer" id="clock"></div><p>下一步　${esc(next ? next.title : '打卡')}</p>
-    <div class="dialog-actions">${btn('continue', '已休息好，继续', 'primary')}${btn('checkin', '结束本次训练', 'linkbtn')}</div>`);
-  const tick = () => {
-    const seconds = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
-    const el = document.querySelector('#clock');
-    if (!el) return cleanup();
-    el.textContent = Math.floor(seconds / 60) + ':' + pad(seconds % 60);
-    if (!seconds) { cleanup(); el.textContent = '继续'; }
-  };
-  tick();
-  if (endsAt > Date.now()) interval = setInterval(tick, 250);
-}
-function finishSession() {
-  const key = sessionKey;
-  checkin(key);
-}
-
 /* ---------- 打卡 ---------- */
 const PAIN = ['无', '轻微', '明显'];
 function checkin(finishedKey) {
-  cleanup();
   const d = today();
   if (!canLog(d)) return toast('这一天还没到，先按计划预览');
   const old = logFor(d.day) || {};
@@ -351,7 +324,7 @@ function checkin(finishedKey) {
     <div class="choice"><label>疼痛（跟腱/膝/胫骨）<select id="pain">${PAIN.map(x => `<option ${x === (old.pain || '无') ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
     <label>完成情况<select id="which"><option value="">未分时段</option>${sessions.map(s => `<option value="${s.key}" ${finishedKey === s.key ? 'selected' : ''}>${s.label}${old.sessions?.[s.key] ? '（已完成）' : ''}</option>`).join('')}</select></label></div>
     <label for="note">${testing ? '测试成绩与感受' : '训练记录（选填）'}</label>
-    <textarea id="note" maxlength="600" placeholder="${testing ? '例如：单脚 296，双脚 292，落地都稳' : '例如：深蹲 12 kg 4×6，最后一组还快'}">${esc(old.note || '')}</textarea>
+    <textarea id="note" maxlength="600" placeholder="${testing ? '例如：单脚 296，双脚 292，落地都稳' : '例如：深蹲 16 kg 4×8，最后一组还快'}">${esc(old.note || '')}</textarea>
     <p class="sub">记录只存在这台电脑的浏览器里。换设备前在页底导出备份。</p>
     <div class="dialog-actions"><button class="primary">保存打卡</button></div></form>`);
   box.querySelector('form').onsubmit = e => {
@@ -408,11 +381,7 @@ function manage() {
   };
 }
 function backup() {
-  const data = {
-    format: 'dunk100-v2',
-    profile: profile(),
-    records: loggedDays().map(d => ({day:d.day, ...logFor(d.day)}))
-  };
+  const data = {format: 'dunk100-v2', profile: profile(), records: loggedDays().map(d => ({day:d.day, ...logFor(d.day)}))};
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type:'application/json'}));
   const a = document.createElement('a');
   a.href = url; a.download = '起跳日记-' + todayISO() + '.json'; a.click();
@@ -441,27 +410,29 @@ function migrate() {
 
 /* ---------- 事件 ---------- */
 document.addEventListener('click', e => {
+  const pb = e.target.closest('[data-p]');
+  if (pb && stageEl.contains(pb)) { playerAct(pb.dataset.p); return; }
+  const vb = e.target.closest('[data-vid]');
+  if (vb && stageEl.contains(vb)) { videoIdx = Number(vb.dataset.vid); return renderPlayer(); }
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.day) { location.hash = 'day-' + b.dataset.day; return; }
   if (b.dataset.video) { showVideo(b.dataset.video); return; }
   switch (b.dataset.action) {
-    case 'start': start(b.dataset.key); break;
+    case 'go': if (!b.disabled) openPlayer(b.dataset.key, b.dataset.fresh === '1'); break;
     case 'stepvideo': {
-      const s = stepsOf(b.dataset.key)[Number(b.dataset.index)];
-      showVideo(s.videos[0]); break;
+      const s = sessionsFor(today()).find(x => x.key === b.dataset.key)?.steps[Number(b.dataset.index)];
+      if (s && s.videos.length) showVideo(s.videos[0]); break;
     }
     case 'checkin': checkin(b.dataset.key); break;
-    case 'advance': advance(); break;
-    case 'continue': delete session.until; saveSession(sessionKey, session); showStep(); break;
     case 'close': hide(); break;
     case 'export': backup(); break;
   }
 });
 $('#records').onclick = manage;
-window.addEventListener('hashchange', () => { route(); window.scrollTo(0, 0); });
-window.addEventListener('storage', () => { if (!dialog.open) render(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !dialog.open && ['','#today'].includes(location.hash)) route(); });
+window.addEventListener('hashchange', () => route());
+window.addEventListener('storage', () => { if (!dialog.open && !P) render(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !dialog.open && !P && ['','#today'].includes(location.hash)) route(); });
 
 migrate();
 route();
