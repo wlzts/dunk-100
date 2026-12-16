@@ -76,7 +76,7 @@ function videoTabs(ids, active) {
 function wireVideos(ids, cb) { box.querySelectorAll('[data-vidindex]').forEach(b => b.onclick = () => cb(Number(b.dataset.vidindex))); }
 function showVideo(id) {
   const m = MOVES[id];
-  modal(m.name, (m.video ? watch(id, true) : '') + `<p class="dose">${esc(m.tag)}</p><p class="cue">${esc(m.cue)}</p>${m.video ? '<p class="sub">无声动作示意，可循环观看。</p>' : '<p class="sub">这个动作没有视频，按上面的要点做，慢一点比做错好。</p>'}`);
+  modal(m.name, (m.video ? watch(id, true) : '') + `<p class="dose">${esc(m.tag)}</p><p class="cue">${esc(m.cue)}</p>${m.video ? '<p class="sub">无声动作示意，可循环观看。</p>' : '<p class="sub">这个动作没有视频，按上面的要点做，慢一点比做错好。</p>'} `);
 }
 function pageHead(title, caption) {
   return `<div class="pagehead"><h1>${esc(title)}</h1><span class="date">${esc(caption)}</span></div>`;
@@ -225,6 +225,7 @@ function goalsPage() {
   + `<div class="sectionhead"><h2>执行规则</h2><span class="sub">比计划表更重要</span></div>
     <div class="rules"><ul>
       <li><b>每周 5 练 + 1 主动恢复 + 1 全休。</b>第 4、8、12 周自动减量，最后 9 天只留两次轻课。</li>
+      <li><b>力量每周 24～28 组。</b>周一、周四各 10 组（主项 + 第二项 + 分腿蹲）；周二、周五、周六在跳跃前先做 2～3 组力量加餐，约七成重量、起身要快。</li>
       <li><b>跳跃接触 ≤ ${PLAN_META.cap} 次/周。</b>踮脚弹跳每落地一次算一次。超了就把技术日换成上肢和核心。</li>
       <li><b>力量永远留 1～2 次余力。</b>RPE 7～8，不做力竭组。弹跳靠速度，不靠酸。</li>
       <li><b>加量只看两件事：</b>动作稳、第二天不酸。两条都满足才加 1～2 kg 或加 1 次。</li>
@@ -233,7 +234,7 @@ function goalsPage() {
     </ul></div>`
 
   + `<div class="sectionhead"><h2>宿舍装备</h2><span class="sub">一个背包就够</span></div>
-    <div class="equip"><span>装书的背包（可加到 15～20 kg）</span><span>床沿或一把结实椅子</span><span>一条毛巾或瑜伽垫（减噪 + 垫脚）</span><span>胶带一卷（墙上贴摸高线）</span><span>3 号 / 5 号球，或一个枕头</span><span>走廊 3 步的助跑空间（约 3 米）</span></div>
+    <div class="equip"><span>结实的背包（书 + 水瓶，可加到 25～30 kg）</span><span>床沿或一把结实椅子</span><span>一条毛巾或瑜伽垫（减噪 + 垫脚）</span><span>胶带一卷（墙上贴摸高线）</span><span>3 号 / 5 号球，或一个枕头</span><span>走廊 3 步的助跑空间（约 3 米）</span></div>
     <p class="sub">9 个训练动作全部在宿舍完成，不需要球场、不需要去健身房；晚上十点后把踮脚弹跳和摸高跳换成提踵与核心，别吵室友。</p>`;
 
   $('#profile-form').onsubmit = e => {
