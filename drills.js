@@ -146,7 +146,7 @@ function active(day) {
   ];
 }
 
-function rest(day) {
+function restDay(day) {
   return [
     step('全休', '不安排训练', '只保留日常走路。睡够 7.5 小时，蛋白质按 1.6 g/kg 吃够。'),
     step('自检', '1 分钟', '按压跟腱、膝盖下方、胫骨：有刺痛就把明天的跳跃改成主动恢复。')
@@ -154,11 +154,11 @@ function rest(day) {
 }
 
 function mainSession(day) {
-  const map = {strengthA, strengthB, power, speed, skill, active, rest};
+  const map = {strengthA, strengthB, power, speed, skill, active, restDay};
   let steps;
   if (day.plan === 'test' || day.plan === 'assess') steps = test(day);
   else if (day.plan === 'challenge') steps = test(day, true);
-  else steps = (map[day.plan] || rest)(day);
+  else steps = (map[day.plan] || restDay)(day);
   return {
     key: 'pm',
     label: day.plan === 'rest' ? '今日安排' : '晚间主课',
