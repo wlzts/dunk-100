@@ -1077,3 +1077,14 @@ dialog::backdrop{
   .blockcard{padding:11px 12px}
   .blockcard p{display:none}
 }
+/* 动作动画示意画布：与视频同样大小，不拉伸 */
+canvas.demo-canvas{
+  display:block;
+  width:100%;
+  height:auto;
+  aspect-ratio:3 / 2;
+  object-fit:contain;
+}
+canvas.pl-media{
+  max-height:clamp(165px,34dvh,340px);
+}

@@ -58,12 +58,15 @@ dialog.addEventListener('close', () => { box.innerHTML = ''; });
 
 function today() { return DAYS[selected - 1]; }
 function watch(id, autoplay = false) {
-  const m = MOVES[id];
-  return `<video class="player" controls loop muted playsinline ${autoplay ? 'autoplay' : ''} preload="metadata" aria-label="${esc(m.name)}动作示意"><source src="videos/${m.file || id}.mp4" type="video/mp4"></video>`;
+  const m = moveInfo(id);
+  if (m.video) return `<video class="player" controls loop muted playsinline ${autoplay ? 'autoplay' : ''} preload="metadata" aria-label="${esc(m.name)}动作示意"><source src="videos/${m.file || id}.mp4" type="video/mp4"></video>`;
+  return `<canvas class="player demo-canvas" width="480" height="320" data-demo="${esc(id)}" aria-label="${esc(m.name)}动作示意"></canvas>`;
 }
 function showVideo(id) {
-  const m = MOVES[id];
-  modal(m.name, (m.video ? watch(id, true) : '') + `<p class="dose">${esc(m.tag)}</p><p class="cue">${esc(m.cue)}</p>${m.video ? '<p class="sub">无声动作示意，可循环观看。</p>' : '<p class="sub">这个动作没有视频，按上面的要点做，慢一点比做错好。</p>'}`,);
+  const m = moveInfo(id);
+  const tag = m.tag ? `<p class="dose">${esc(m.tag)}</p>` : '';
+  modal(m.name, watch(id, true) + tag + `<p class="cue">${esc(m.cue)}</p>` + (m.video ? '<p class="sub">无声视频示意，可循环观看。</p>' : '<p class="sub">循环动画示意：看清动作轨迹和节奏，再按要点做。</p>'));
+  ensureDemoLoop();
 }
 function pageHead(title, caption) {
   return `<div class="pagehead"><h1>${esc(title)}</h1><span class="date">${esc(caption)}</span></div>`;
@@ -200,9 +203,10 @@ function calendar() {
 function library() {
   const tags = [...new Set(Object.values(MOVES).map(m => m.tag))];
   const videoCount = Object.values(MOVES).filter(m => m.video).length;
-  main.innerHTML = pageHead('动作库', `${Object.keys(MOVES).length} 个动作 · ${videoCount} 段示意 · 宿舍可做`)
+  const animCount = Object.keys(MOVES).length - videoCount;
+  main.innerHTML = pageHead('动作库', `${Object.keys(MOVES).length} 个动作 · 全部带示意（${videoCount} 视频 + ${animCount} 动画）`)
   + tags.map(tag => `<div class="sectionhead"><h2>${esc(tag)}</h2><span class="sub">${Object.values(MOVES).filter(m => m.tag === tag).length} 个</span></div>
-    <div class="library">${Object.entries(MOVES).filter(([,m]) => m.tag === tag).map(([id, m]) => `<button class="tile" data-video="${id}"><span class="tag">${m.video ? '视频示意' : '文字要点'}</span><b>${esc(m.name)}</b><small>${esc(m.cue.slice(0, 42))}…</small><span class="play">${m.video ? '▷　播放示范' : '查看要点'}</span></button>`).join('')}</div>`).join('');
+    <div class="library">${Object.entries(MOVES).filter(([,m]) => m.tag === tag).map(([id, m]) => `<button class="tile" data-video="${id}"><span class="tag">${m.video ? '视频示意' : '动画示意'}</span><b>${esc(m.name)}</b><small>${esc(m.cue.slice(0, 42))}…</small><span class="play">${m.video ? '▷　播放示范' : '▷　播放动画'}</span></button>`).join('')}</div>`).join('');
 }
 
 /* ---------- 目标页 ---------- */

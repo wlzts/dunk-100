@@ -138,14 +138,15 @@ function renderPlayer() {
   } else {
     const st = curStep(), vids = st.videos || [];
     if (videoIdx >= vids.length) videoIdx = 0;
-    const v = vids[videoIdx], mv = v ? MOVES[v] : null;
+    const v = vids[videoIdx], mv = v ? moveInfo(v) : null;
+    const media = mv ? (mv.video ? `<video class="pl-media" muted loop playsinline autoplay preload="metadata" src="videos/${mv.file || v}.mp4" aria-label="${esc(mv.name)}动作示意"></video>` : `<canvas class="pl-media demo-canvas" width="480" height="320" data-demo="${esc(v)}" aria-label="${esc(mv.name)}动作示意"></canvas>`) : '';
     const unit = ['jump', 'runjump', 'drop', 'pogo'].includes(vids[0] || '') ? '跳' : '组';
     const ring = st.secs > 0 ? `<div class="pl-ring"><svg viewBox="0 0 200 200" aria-hidden="true"><circle class="track" cx="100" cy="100" r="88"></circle><circle class="fill" id="pl-fill" cx="100" cy="100" r="88" stroke-dasharray="${RING_C.toFixed(1)}" stroke-dashoffset="0"></circle></svg><b id="pl-time">--:--</b></div>` : '';
     const tabs = vids.length > 1 ? `<div class="pl-sub">${vids.map((id, i) => `<button type="button" data-vid="${i}" ${i === videoIdx ? 'aria-current="true"' : ''}>${esc(MOVES[id].name)}${i === videoIdx ? ' ●' : ''}</button>`).join('')}</div>` : '';
     body = `<div class="pl-main"><p class="pl-sess">${esc(s.label)}　·　第 ${P.index + 1} / ${steps.length} 个动作</p>
       <h2 class="pl-title" id="pl-title">${esc(st.title)}</h2>
       <p class="pl-dose">${esc(st.dose)}${st.rounds > 1 ? `<span class="pl-round">第 ${P.round} / ${st.rounds} ${unit}</span>` : ''}</p>
-      ${mv && mv.video ? `<video class="pl-media" muted loop playsinline autoplay preload="metadata" src="videos/${mv.file || v}.mp4" aria-label="${esc(mv.name)}动作示意"></video>${tabs}` : tabs}
+      ${media}${tabs}
       ${ring}
       <p class="pl-tip">${esc(st.tip)}</p></div>`;
     const mainLabel = st.rounds > 1 ? `完成这一${unit}` : st.secs > 0 ? '完成这一步，进入下一个动作' : '完成这个动作';
@@ -153,6 +154,7 @@ function renderPlayer() {
       <div class="pl-sub"><button type="button" data-p="prev">上一个</button><button type="button" data-p="skip">跳过这个动作</button><button type="button" data-p="exit">退出（进度已保存）</button></div></div>`;
   }
   stageEl.innerHTML = top + body + actions;
+  ensureDemoLoop();
   if (P.phase === 'work' && curStep().secs > 0 && P.endAt) paintTime(Math.max(0, Math.ceil((P.endAt - Date.now()) / 1000)));
   if (P.phase === 'rest' && P.endAt) paintTime(Math.max(0, Math.ceil((P.endAt - Date.now()) / 1000)));
 }
@@ -210,3 +212,4 @@ async function keepAwake(on) {
   } catch {}
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && P && P.phase !== 'done' && !wakeLock) keepAwake(true); });
+
