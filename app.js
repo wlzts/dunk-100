@@ -140,7 +140,7 @@ function dayView() {
     <div class="progbar"><i style="width:${total}%"></i></div><p class="sub">已完成训练与恢复打卡</p></div>
     <div class="loadbox"><div class="weekhead"><b>本周负荷</b><span>${doneLoad} / ${plannedLoad} 次接触</span></div>
     <div class="progbar small"><i style="width:${plannedLoad ? Math.min(100, doneLoad / plannedLoad * 100) : 0}%"></i></div>
-    <p class="sub">建议上限 ${PLAN_META.cap} 次/周（NSCA 中级单次 100～120 次，本计划拆到一周）</p></div>
+    <p class="sub">周跳跃触地上限 ${PLAN_META.cap} 次（含低强度连续摸高、弓步跳）；跳深单列：每次课 10～20 次，书里中级每周 15～24 次</p></div>
     <div><div class="weekhead"><b>第 ${week} 周</b><a href="#calendar">全部日历 ↗</a></div><div class="week-grid">${weekDays.map(x => `<button data-day="${x.day}" class="${x.day === d.day ? 'selected ' : ''}${logFor(x.day) ? 'logged' : ''}" aria-label="${x.date} ${x.kind}">${x.weekday.slice(1)}<b>${x.date.slice(-2)}</b></button>`).join('')}</div></div></aside></div>`
 
   + `<div class="sectionhead"><h2>今天怎么练</h2><span class="sub">${sessions.map(s => s.label).join(' + ')}</span></div>`
@@ -174,7 +174,7 @@ function sessionCard(d, s, log, future) {
   const label = done ? '已完成' : started ? '▶　继续' : '▶　开始';
   return `<article class="session ${done ? 'is-done' : ''}">
     <header><div><h3>${esc(s.label)}<small>${s.minutes === '—' ? '休息' : '约 ' + s.minutes + ' 分钟'}</small></h3>
-    <p class="sub">${esc(s.note || (s.key === 'am' ? '白天任意时间，5 分钟做完' : '热身、主项、收尾按顺序做，组间按提示休息'))}</p></div>
+    <p class="sub">${esc(s.note || (s.key === 'am' ? '上班间隙 5 分钟做完' : '热身、主项、收尾按顺序做，组间按提示休息'))}</p></div>
     <div class="session-act">${done ? '<span class="badge">✓ 完成</span>' : future ? '<span class="sub">预览日</span>' : btn('go', label, 'primary', `data-key="${s.key}" data-fresh="0"`)}</div></header>
     <details ${s.key === 'pm' ? 'open' : ''}><summary>动作清单 · ${s.steps.length} 个${done ? '（已记录）' : ''}</summary>
       <div class="exercise-list flat">${s.steps.map((x, i) => `<div class="exercise-row"><span class="stepnum">${pad(i + 1)}</span>
@@ -240,11 +240,11 @@ function goalsPage() {
 
   + `<div class="sectionhead"><h2>进度门槛 · 是否在扣篮节奏上</h2><span class="sub">每次测试日填了摸高，这里自动更新</span></div>
     <div class="gates">${gatesHTML()}</div>
-    <p class="sub" style="margin-top:8px">门槛按“100 天能扣篮”的节奏设：D29 +5、D57 +10、D85 +16、D100 +25 cm。差 3 cm 以内：背包加 2 kg、睡够 7.5 小时、复合组加 1 轮。差 6 cm 以上：把目标改成摸筐（+10～12 cm），周期拉长到 5～6 个月，别硬上标准筐伤肩伤膝。</p>`
+    <p class="sub" style="margin-top:8px">门槛按“100 天能扣篮”的节奏设：D29 +5、D57 +10、D85 +16、D100 +25 cm。差 3 cm 以内：背包加 2 kg、睡够 7.5 小时、跳深加 1 组。差 6 cm 以上：把目标改成摸筐（+10～12 cm），周期拉长到 5～6 个月，别硬上标准筐伤肩伤膝。</p>`
 
   + `<div class="sectionhead"><h2>现实预期</h2><span class="sub">这句不能省</span></div>
-    <div class="notebox"><p>100 天、每周 5 练，多数 20～35 岁、有运动基础的人能涨 <b>10～18 cm</b> 弹跳；少数对训练反应好的人能到 20 cm 上下。从 55 cm 到扣篮需要的 80～85 cm，是 <b>25～30 cm</b> 的跨度——<b>没有任何训练计划能保证你扣篮</b>，谁保证谁是在骗你。</p>
-    <p>这份计划能做的是把概率拉到最高：重力量（NSCA 建议 80～89% 强度、5 组、6～8 次、组间 3～4 分钟）、复合组（重蹲后立刻起跳）、足量但有上限的跳跃接触（每周 140～175 次，上限 180），再加上睡眠和蛋白。计划的目标顺序是：<b>先稳定摸到 3.05 m 筐，再用 3 号球在 3.05 m 上扣进，最后才谈 7 号球。</b></p></div>`
+    <div class="notebox"><p>100 天、每周 2 次综合课 + 白天力量微练，多数 20～35 岁、有运动基础的人能涨 <b>10～18 cm</b> 弹跳；少数对训练反应好的人能到 20 cm 上下。从 55 cm 到扣篮需要的 80～85 cm，是 <b>25～30 cm</b> 的跨度——<b>没有任何训练计划能保证你扣篮</b>，谁保证谁是在骗你。</p>
+    <p>这份计划能做的是把概率拉到最高：按《弹跳圣经》中级“均衡型”路线排——深蹲、硬拉做 6→3 次的每周递增波浪，跳蹲用轻负重（深蹲的 10%～30%），跳深从 30 cm 起、第 2 周期升到 45 cm（18 英寸），连续摸高与节奏弓步跳保证连续起跳能力，A/B 两节课跳与力量的先后顺序对调。计划的目标顺序是：<b>先稳定摸到 3.05 m 筐，再用 3 号球在 3.05 m 上扣进，最后才谈 7 号球。</b></p></div>`
 
   + `<div class="sectionhead"><h2>我的数据</h2><span class="sub">改了自动重算</span></div>
     <form class="form profile" id="profile-form">
@@ -261,18 +261,18 @@ function goalsPage() {
 
   + `<div class="sectionhead"><h2>执行规则</h2><span class="sub">比计划表更重要</span></div>
     <div class="rules"><ul>
-      <li><b>每周 5 练 + 1 主动恢复 + 1 全休。</b>周一、周四重力量；周二弹性与最大摸高；周五助跑技术；周六“重蹲 + 立刻起跳”复合组。第 4、8、12 周自动减量。</li>
-      <li><b>力量：每周 23～26 组。</b>周一 10～11 组（深蹲主项 + 硬拉 + 分腿蹲）、周四 8～9 组（分腿蹲主项 + 硬拉 + 速度深蹲）、周六复合组 3～5 轮。重力量组间休 3 分钟，留 1～2 次余力（RPE 8）。</li>
-      <li><b>跳跃：每周 140～175 次接触，上限 ${PLAN_META.cap}。</b>每次跳跃之间休 2～2 分半，宁少勿滥；高度掉了、落地响或晃，当天跳跃立刻结束。</li>
-      <li><b>复合组是核心：</b>重蹲完放下背包、不休息立刻跳，练的是“把力量瞬间放出来”的能力（对比训练）。</li>
-      <li><b>落地弹起从 20 cm 起步：</b>第 2 周期 25 cm、第 3 周期 30 cm；每个落地静音、膝盖不内扣才加高度。</li>
-      <li><b>睡 7.5 小时，蛋白 1.6 g/kg。</b>练得对但睡不够，100 天最多涨一半。</li>
+      <li><b>每周 2 次综合课（周一综合 A、周四综合 B）+ 上班只做一项力量微练 5 分钟。</b>其余天主动恢复或全休；两次综合课之间至少隔 1 个全休日（书里中级每周 2 练、间隔至少 2 天）。第 4、8、12 周自动减次数、重量不降，并在复测日测试。</li>
+      <li><b>A 课跳在前、力量在后；B 课把力量放前面、跳放后面</b>（书里均衡型中级计划的做法）。</li>
+      <li><b>力量：</b>深蹲 2×6 → 4×4 → 第二阶段 3×6 → 2×3（强度区间从 70% 推到 90%），背包 10 → 30 kg、RPE 7 → 8～9，组间休 3 分钟；配硬拉 2×6 → 3×3，再做背包跳蹲（轻负重，书里是杠铃 10%～30% 最大深蹲重量）。</li>
+      <li><b>跳跃：</b>书里六类里练到四类——连续摸高跳（站立发力）、节奏弓步跳、箱式蹲跳、单腿箱跳（短反应）、跳深。跳深每次课只做 10～20 次：站在 30→45 cm 台阶上迈下，脚跟不沾地，触地 0.2～0.5 秒内向上跳，宁可少做。</li>
+      <li><b>热身不能省：</b>动态热身 + 髋屈肌拉伸（对抗肌）+ 第一项动作的 2～3 组递增热身组，每组 ≤6 次（书：别慢跑十分钟当热身）。</li>
+      <li><b>书里的门槛：</b>深蹲不到 1.5 倍体重的人先补力量；宿舍背包顶到 30 kg 就是上限，所以这一版把“重”和“快”压在同一节课里。睡 7.5 小时，蛋白 1.6 g/kg；体脂超 10% 用 60% 最大心率步行 20～30 分钟，不做长时间慢跑。</li>
       <li><b>疼痛规则：</b>跟腱、膝盖下方、胫骨刺痛就停跳跃；持续 3 天或影响走路，去看运动医学。</li>
     </ul></div>`
 
-  + `<div class="sectionhead"><h2>宿舍装备</h2><span class="sub">一个背包 + 一个台阶</span></div>
-    <div class="equip"><span>结实的背包（书 + 水瓶，可加到 25～30 kg）</span><span>床沿或一把结实椅子</span><span>一个结实的台阶或矮凳（20 至 30 cm 高，用来做落地弹起）</span><span>一条毛巾或瑜伽垫（减噪 + 垫脚）</span><span>胶带一卷（墙上贴摸高线）</span><span>3 号 / 5 号球，或一个枕头</span><span>走廊 3 步的助跑空间（约 3 米）</span></div>
-    <p class="sub">10 个训练动作全部在宿舍和走廊完成，不需要球场、不需要去健身房；晚上十点后把踮脚弹跳、摸高跳、落地弹起换成提踵与核心，别吵室友。</p>`;
+  + `<div class="sectionhead"><h2>宿舍装备</h2><span class="sub">一个背包 + 一个台阶（30 cm 起，进阶 45 cm）</span></div>
+    <div class="equip"><span>结实的背包（书 + 水瓶，可加到 25～30 kg）</span><span>床沿或一把结实椅子</span><span>一个结实的台阶或矮凳（30 cm 高起步，第 2 周期起 45 cm≈18 英寸，找不到 45 cm 就继续用 30 cm）</span><span>一条毛巾或瑜伽垫（减噪 + 垫脚）</span><span>胶带一卷（墙上贴摸高线）</span><span>3 号 / 5 号球，或一个枕头</span><span>走廊 3 步的助跑空间（约 3 米）</span></div>
+    <p class="sub">14 个动作（含测量）全部在宿舍和走廊完成，动作名按《弹跳圣经》中级“均衡型”计划改编：连续摸高跳、节奏弓步跳、跳深、箱式蹲跳、单腿箱跳、背包跳蹲、背包深蹲、背包硬拉、分腿蹲、单脚提踵、死虫、助跑摸高、持球按压、站立摸高。晚上十点后把连续摸高、跳深、箱式蹲跳、单腿箱跳换成提踵与核心，别吵室友。</p>`;
 
   $('#profile-form').onsubmit = e => {
     e.preventDefault();
