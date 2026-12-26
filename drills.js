@@ -1,6 +1,8 @@
 'use strict';
 
 /* 动作库：按《弹跳圣经》(Vertical Jump Development Bible, Kelly Baggett) 中级“均衡型”计划改编为宿舍版。
+   弹性（plyometric）动作部分参考子章老师《零基础逆袭弹跳，无器械弹跳爆发力训练（完整跟练）》
+   （BV1Cr4y1P7hj，29:06）的动作清单与节奏：垫步跳 / 箱式深蹲跳 / 跳深 / 深蹲跳 / 弓步跳 / 登山跑。
    video:true 表示 videos/<id>.mp4 有对应的无声示意。 */
 const MOVES = {
   squat: {name:'背包深蹲', tag:'力量', video:true,
@@ -16,15 +18,21 @@ const MOVES = {
   rimjump: {name:'连续摸高跳', tag:'弹跳', video:true, file:'jump',
     cue:'书里的 High Object / Rim Jumps。墙上贴胶带，原地连续起跳，落地后马上再跳，一组 10 次尽量每次都摸到同一高度；不追求触地速度，追求连续保持高度。组间走 2 分钟。'},
   lungejump: {name:'节奏弓步跳', tag:'弹跳', video:false,
-    cue:'书里的 Rhythmic Lunge Jumps。弓步姿势起跳，在空中换腿，落地成弓步缓冲，不僵直停顿，保持节奏连续跳。左右各做指定次数。'},
+    cue:'参考子章老师跟练里的弓步跳：弓步姿势起跳，在空中换腿，落地成弓步缓冲，不僵直停顿，保持节奏连续跳。左右各做指定次数，组间 1 分钟。'},
   depth: {name:'跳深', tag:'弹跳', video:false,
-    cue:'书里的 Depth Jump，全书最看重的一项。站在结实台阶/矮凳上，向前迈步自然落下，双脚同时落地、脚跟不沾地，触地瞬间用最短时间向上跳起够胶带：触地 0.5 秒以内，越接近 0.2 秒越好。跳完走回台阶再跳下一次。'},
+    cue:'书里的 Depth Jump，全书最看重的一项。站在结实台阶/矮凳上，向前迈步自然落下，双脚同时落地、脚跟不沾地，触地瞬间用最短时间向上跳起够胶带：触地 0.5 秒以内，越接近 0.2 秒越好。跳完走回台阶再跳下一次。子章老师版本：落地轻、膝盖对准脚尖，不追求蹲得深。'},
   jsquat: {name:'背包跳蹲', tag:'弹跳', video:true, file:'squat',
     cue:'书里的 Jump Squat。抱轻背包（重量见说明）或徒手，四分之一蹲位连续节奏跳蹲，落地轻、不停顿。书里用杠铃 10%～25% 最大深蹲重量，宿舍用轻背包近似。'},
-  boxsj: {name:'箱式蹲跳', tag:'弹跳', video:false,
-    cue:'书里的 Box Squat Jumps。坐在椅子或箱子边缘成四分之一蹲位，上身前倾、双臂后摆，全力向上跳到最高（够头顶胶带），落地缓冲。'},
+  boxsj: {name:'箱式深蹲跳', tag:'弹跳', video:false,
+    cue:'参考子章老师跟练里的箱式深蹲跳：坐在椅子或箱子边缘成四分之一蹲位，上身前倾、双臂后摆，全力向上跳到最高（够头顶胶带），落地缓冲。膝盖对准第二脚趾，落地静音。'},
   legbox: {name:'单腿箱跳', tag:'弹跳', video:false,
     cue:'书里的 One-Leg Box Jumps。矮凳或台阶（略低于膝盖）靠墙放稳，单脚跳上箱子，触地瞬间轻弹下来，触地时间越短越好；熟练后连续弹上弹下，一侧做完再换另一侧。'},
+  stepjump: {name:'垫步跳', tag:'弹性', video:false,
+    cue:'参考子章老师跟练（爆发力训练开场动作）：小幅助跑，脚尖适度勾起，速度要快，主动挺胯，手臂快速下落后上扬，借垫步的惯性把自己向上送。落地轻、马上进入下一次，不追求跳太高，追求触地时间短。'},
+  squatjump: {name:'徒手深蹲跳', tag:'弹性', video:false,
+    cue:'参考子章老师跟练：徒手下蹲到大腿接近平行，起身同时全力向上纵跳，摆臂带动身体，落地屈髋屈膝缓冲、不停顿。幅度比背包跳蹲大，空手追求高度与速度；落地站不稳就降次数。'},
+  mtnclimber: {name:'登山跑', tag:'弹性', video:false,
+    cue:'参考子章老师跟练（一般训练段）：俯卧撑姿势，手在肩正下方，腰背一条直线，双膝交替快速向胸口提，节奏快、不塌腰。用来收尾心肺与核心，不摆胯、不踮脚乱晃。'},
   runjump: {name:'助跑摸高', tag:'技术', video:true, file:'onefoot',
     cue:'走廊量 3 步。倒数第二步大步、放低重心，最后一步短而快踏地，单脚起跳另一侧膝盖上提，同侧手向上够胶带。书里的跳跃技术章节：步点固定，每次都从同一点出发。'},
   ball: {name:'持球按压', tag:'技术', video:true,
@@ -84,6 +92,7 @@ function comboA(day) {
   const p = day.params;
   const warm = warmup(6);
   if (p.phase === 1) return [warm,
+    step('垫步跳', `${p.step[0]} 组 × ${p.step[1]} 次`, '小幅助跑、脚尖勾起，主动挺胯、手臂快速下落后上扬，借垫步惯性向上送，落地轻、马上进入下一次。组间 1 分钟。', ['stepjump'], p.step[0], 60),
     step('连续摸高跳', `${p.rim[0]} 组 × ${p.rim[1]} 次`, `墙上贴胶带。原地连续起跳，落地后马上再跳，每组 ${p.rim[1]} 次尽量每次都摸到同一高度。不追触地速度，追连续高度。组间走 2 分钟。`, ['rimjump'], p.rim[0], 120),
     step('节奏弓步跳', `${p.lunge[0]} 组 × ${p.lunge[1]} 次/侧`, '弓步起跳，空中换腿，落地成弓步缓冲不僵直，保持节奏连续跳。左右各做完算一组，组间 1 分钟。', ['lungejump'], p.lunge[0], 60),
     step('跳深', `${p.depth[0]} 组 × ${p.depth[1]} 次`, `站在 ${p.dropH} 的结实台阶/矮凳上，一只脚向前迈出自然落下，双脚落地脚跟不沾地，触地瞬间向上跳到最高够胶带：触地 0.5 秒以内，越接近 0.2 秒越好。跳完走回台阶再跳下一次，组间 2 分钟。台面找不到 45 cm 就用 30 cm 继续。`, ['depth'], p.depth[0], 120),
@@ -93,7 +102,7 @@ function comboA(day) {
   ];
   return [warm,
     step('单腿箱跳', `${p.legbox[0]} 组 × ${p.legbox[1]} 次/侧`, '矮凳或台阶（略低于膝盖）靠墙放稳。单脚跳上箱子，触地瞬间轻弹下来，触地时间越短越好；先跳上站稳再下来，熟练后连续弹上弹下。一侧做完再换另一侧，组间 1 分钟。', ['legbox'], p.legbox[0], 60),
-    step('箱式蹲跳', `${p.boxsj[0]} 组 × ${p.boxsj[1]} 次`, '坐在椅子或箱子边缘成四分之一蹲位，上身略前倾、双臂后摆，全力向上跳到最高够头顶胶带，落地缓冲。组间 2 分钟。', ['boxsj'], p.boxsj[0], 120),
+    step('箱式深蹲跳', `${p.boxsj[0]} 组 × ${p.boxsj[1]} 次`, '坐在椅子或箱子边缘成四分之一蹲位，上身略前倾、双臂后摆，全力向上跳到最高够头顶胶带，落地缓冲。组间 2 分钟。', ['boxsj'], p.boxsj[0], 120),
     step('跳深', `${p.depth[0]} 组 × ${p.depth[1]} 次`, `站在 ${p.dropH} 的结实台阶/矮凳上，向前迈下，双脚落地脚跟不沾地，触地瞬间向上跳到最高，触地 0.2～0.5 秒。跳完走回台阶，组间 2 分钟。`, ['depth'], p.depth[0], 120),
     step('背包跳蹲', `${p.js[0]} 组 × ${p.js[1]} 次`, `抱轻背包（${p.jsLoad}）或徒手，四分之一蹲位节奏跳蹲，组间 2 分钟。`, ['jsquat'], p.js[0], 120),
     step('背包硬拉', `${p.rdl[0]} 组 × ${p.rdl[1]} 次`, `负重：${p.load}，${p.pct}。罗马尼亚硬拉，髋向后推、背别弓，组间 3 分钟。`, ['rdl'], p.rdl[0], 180),
@@ -111,6 +120,7 @@ function comboB(day) {
     step('背包跳蹲', `${p.js[0]} 组 × ${p.js[1]} 次`, `抱轻背包（${p.jsLoad}）或徒手，四分之一蹲位连续节奏跳蹲，组间 2 分钟。`, ['jsquat'], p.js[0], 120),
     step('跳深', `${p.depth[0]} 组 × ${p.depth[1]} 次`, `站在 ${p.dropH} 的台阶/矮凳上迈步落下，双脚落地脚跟不沾地，触地瞬间向上跳到最高够胶带：触地 0.5 秒内越短越好。组间 2 分钟。`, ['depth'], p.depth[0], 120),
     step('节奏弓步跳', `${p.lunge[0]} 组 × ${p.lunge[1]} 次/侧`, '弓步起跳空中换腿，落地缓冲保持节奏。组间 1 分钟。', ['lungejump'], p.lunge[0], 60),
+    step('徒手深蹲跳', `${p.sqj[0]} 组 × ${p.sqj[1]} 次`, '徒手蹲到大腿接近平行，起身全力纵跳、摆臂带动，落地缓冲不停顿。空手追求高度与速度，组间 1 分钟。', ['squatjump'], p.sqj[0], 60),
     step('连续摸高跳', `${p.rim[0]} 组 × ${p.rim[1]} 次`, `原地连续起跳摸墙上的胶带，每次落地马上再跳，保持高度。组间走 2 分钟。`, ['rimjump'], p.rim[0], 120)
   ];
   return [warm,
@@ -118,8 +128,9 @@ function comboB(day) {
     step('背包硬拉（常规硬拉）', `${p.dl[0]} 组 × ${p.dl[1]} 次`, `负重：${p.load}，${p.pct}。书里 B 课换常规硬拉：膝盖比罗马尼亚硬拉屈得多一点，从地面把背包提起来，背挺直，站直夹臀。组间 3 分钟。`, ['dl'], p.dl[0], 180),
     step('背包跳蹲', `${p.js[0]} 组 × ${p.js[1]} 次`, `抱轻背包（${p.jsLoad}）或徒手，节奏跳蹲，组间 2 分钟。`, ['jsquat'], p.js[0], 120),
     step('跳深', `${p.depth[0]} 组 × ${p.depth[1]} 次`, `站在 ${p.dropH} 的台阶/矮凳上迈步落下，双脚落地脚跟不沾地，触地瞬间向上跳到最高。组间 2 分钟。`, ['depth'], p.depth[0], 120),
-    step('箱式蹲跳', `${p.boxsj[0]} 组 × ${p.boxsj[1]} 次`, '坐在椅子/箱子边缘，全力向上跳到最高，落地缓冲。组间 2 分钟。', ['boxsj'], p.boxsj[0], 120),
-    step('单腿箱跳', `${p.legbox[0]} 组 × ${p.legbox[1]} 次/侧`, '单脚跳上矮凳，触地瞬间轻弹下来，触地时间越短越好，一侧做完换另一侧。组间 1 分钟。', ['legbox'], p.legbox[0], 60)
+    step('箱式深蹲跳', `${p.boxsj[0]} 组 × ${p.boxsj[1]} 次`, '坐在椅子/箱子边缘，全力向上跳到最高，落地缓冲。组间 2 分钟。', ['boxsj'], p.boxsj[0], 120),
+    step('单腿箱跳', `${p.legbox[0]} 组 × ${p.legbox[1]} 次/侧`, '单脚跳上矮凳，触地瞬间轻弹下来，触地时间越短越好，一侧做完换另一侧。组间 1 分钟。', ['legbox'], p.legbox[0], 60),
+    step('登山跑', `${p.mc[0]} 组 × ${p.mc[1]} 秒`, '俯卧撑姿势，腰背一条直线，双膝交替快速向胸口提，节奏快、不塌腰不摆胯。收尾心肺与核心，组间 45 秒。', ['mtnclimber'], p.mc[0], 45)
   ];
 }
 
@@ -128,6 +139,7 @@ function skill(day) {
     warmup(6),
     step('持球按压', '5 次', '对墙把球送到胶带上方再向下按，轻量找手感。', ['ball'], 5, 90),
     step('助跑摸高', '3 次 × 1', '3 步步点固定，七成力，不要追高度。', ['runjump'], 3, 120),
+    step('垫步跳', '2 组 × 8 次', '小幅垫步向上送，落地轻、触地时间短，找弹性节奏。', ['stepjump'], 2, 60),
     step('连续摸高跳', '1 组 × 6 次', '原地轻跳找连续起跳的节奏，落地静音。', ['rimjump'], 1, 90),
     step('死虫', '2 组 × 10 次/侧', '腰贴地、慢慢伸远再收回——起跳时核心不把力量漏掉。', ['deadbug'], 2, 45)
   ];
@@ -260,13 +272,13 @@ const JSLOADS = {
 function planFocus(plan, p) {
   if (plan === 'comboA' || plan === 'comboB') {
     const front = p.phase === 1
-      ? `连续摸高 ${p.rim[0]}×${p.rim[1]} · 节奏弓步跳 ${p.lunge[0]}×${p.lunge[1]}/侧 · 跳深 ${p.depth[0]}×${p.depth[1]}（${p.dropH}）`
-      : `单腿箱跳 ${p.legbox[0]}×${p.legbox[1]}/侧 · 箱式蹲跳 ${p.boxsj[0]}×${p.boxsj[1]} · 跳深 ${p.depth[0]}×${p.depth[1]}（${p.dropH}）`;
+      ? `垫步跳 ${p.step[0]}×${p.step[1]} · 连续摸高 ${p.rim[0]}×${p.rim[1]} · 节奏弓步跳 ${p.lunge[0]}×${p.lunge[1]}/侧 · 跳深 ${p.depth[0]}×${p.depth[1]}（${p.dropH}）`
+      : `单腿箱跳 ${p.legbox[0]}×${p.legbox[1]}/侧 · 箱式深蹲跳 ${p.boxsj[0]}×${p.boxsj[1]} · 跳深 ${p.depth[0]}×${p.depth[1]}（${p.dropH}）`;
     const back = `跳蹲 ${p.js[0]}×${p.js[1]} · 硬拉 ${p.rdl[0]}×${p.rdl[1]} · 深蹲 ${p.sq[0]}×${p.sq[1]}（${p.load}）`;
     return plan === 'comboA' ? `${front} · ${back}` : `深蹲 ${p.sq[0]}×${p.sq[1]} · 硬拉 · 跳蹲 ${p.js[0]}×${p.js[1]} · 跳深 ${p.depth[0]}×${p.depth[1]} · 摸高/弓步跳/单腿箱跳`;
   }
   switch (plan) {
-    case 'skill': return '持球按压 5 次 · 助跑摸高 3 次 · 连续摸高 1×6 · 死虫';
+    case 'skill': return '持球按压 5 次 · 助跑摸高 3 次 · 垫步跳 2×8 · 连续摸高 1×6 · 死虫';
     case 'active': return '步行 20 分钟 · 踝髋活动度 8 分钟 · 提踵等长 2×30 秒';
     case 'rest': return '全休 · 走路即可 · 睡够 7.5 小时';
     case 'assess': case 'test': return '站立摸高 · 原地摸高跳 3 次 · 助跑摸高 3 次';
@@ -280,18 +292,18 @@ function planCue(plan, day) {
   if (plan === 'comboA' || plan === 'comboB') {
     const wu = `① 动态热身 6 分钟（含髋屈肌拉伸 + 第一项动作 2～3 组递增热身组，每组 ≤6 次）。`;
     if (p.phase === 1) {
-      return wu + `② 连续摸高跳 ${p.rim[0]}×${p.rim[1]}，连续跳、落地马上再起，组间 2 分钟。③ 节奏弓步跳 ${p.lunge[0]}×${p.lunge[1]}/侧，组间 1 分钟。` +
-        `④ 跳深 ${p.depth[0]}×${p.depth[1]}（${p.dropH}）：落地脚跟不沾地，触地 0.2～0.5 秒内向上跳，组间 2 分钟。⑤ 背包跳蹲 ${p.js[0]}×${p.js[1]}（${p.jsLoad}），组间 2 分钟。` +
-        `⑥ 背包硬拉 ${p.rdl[0]}×${p.rdl[1]}（${p.load}，${p.pct}），组间 3 分钟。⑦ 背包深蹲 ${p.sq[0]}×${p.sq[1]}（${p.load}，${p.pct}），组间 3 分钟。` +
+      return wu + `② 垫步跳 ${p.step[0]}×${p.step[1]}：小幅助跑、脚尖勾起、主动挺胯、手臂快速下落后上扬，落地轻，组间 1 分钟。③ 连续摸高跳 ${p.rim[0]}×${p.rim[1]}，连续跳、落地马上再起，组间 2 分钟。④ 节奏弓步跳 ${p.lunge[0]}×${p.lunge[1]}/侧，组间 1 分钟。` +
+        `⑤ 跳深 ${p.depth[0]}×${p.depth[1]}（${p.dropH}）：落地脚跟不沾地，触地 0.2～0.5 秒内向上跳，组间 2 分钟。⑥ 背包跳蹲 ${p.js[0]}×${p.js[1]}（${p.jsLoad}），组间 2 分钟。` +
+        `⑦ 背包硬拉 ${p.rdl[0]}×${p.rdl[1]}（${p.load}，${p.pct}），组间 3 分钟。⑧ 背包深蹲 ${p.sq[0]}×${p.sq[1]}（${p.load}，${p.pct}），组间 3 分钟。` +
         (plan === 'comboB' ? '（B 课把深蹲/硬拉放前面，跳类放后面，顺序见动作清单。）' : '（A 课跳在前、力量在后；下一次 B 课顺序反过来。）');
     }
-    return wu + `② 单腿箱跳 ${p.legbox[0]}×${p.legbox[1]}/侧，组间 1 分钟。③ 箱式蹲跳 ${p.boxsj[0]}×${p.boxsj[1]}，组间 2 分钟。④ 跳深 ${p.depth[0]}×${p.depth[1]}（${p.dropH}），触地 0.2～0.5 秒，组间 2 分钟。` +
+    return wu + `② 单腿箱跳 ${p.legbox[0]}×${p.legbox[1]}/侧，组间 1 分钟。③ 箱式深蹲跳 ${p.boxsj[0]}×${p.boxsj[1]}，组间 2 分钟。④ 跳深 ${p.depth[0]}×${p.depth[1]}（${p.dropH}），触地 0.2～0.5 秒，组间 2 分钟。` +
       `⑤ 背包跳蹲 ${p.js[0]}×${p.js[1]}（${p.jsLoad}），组间 2 分钟。⑥ 硬拉 ${p.rdl[0]}×${p.rdl[1]}（${p.load}，${p.pct}），组间 3 分钟。⑦ 背包深蹲 ${p.sq[0]}×${p.sq[1]}（${p.load}，${p.pct}），组间 3 分钟。` +
-      (plan === 'comboB' ? '（B 课：深蹲 → 常规硬拉 → 跳蹲 → 跳深 → 箱式蹲跳 → 单腿箱跳。）' : '（A 课跳在前、力量在后。）');
+      (plan === 'comboB' ? '（B 课：深蹲 → 常规硬拉 → 跳蹲 → 跳深 → 箱式深蹲跳 → 单腿箱跳 → 登山跑。）' : '（A 课跳在前、力量在后。）');
   }
   switch (plan) {
     case 'skill':
-      return '轻量找感觉：动态热身 6 分钟 → 持球按压 5 次 → 助跑摸高 3 次（七成力）→ 连续摸高跳 1×6 → 死虫 2×10/侧。';
+      return '轻量找感觉：动态热身 6 分钟 → 持球按压 5 次 → 助跑摸高 3 次（七成力）→ 垫步跳 2×8 → 连续摸高跳 1×6 → 死虫 2×10/侧。';
     case 'active':
       return '① 步行 20 分钟，强度以能正常说话为准（约 60% 最大心率）。② 踝背屈靠墙 10 次/侧、髋屈肌拉伸 30 秒/侧、胸椎旋转 8 次/侧，各 2 轮。③ 提踵等长 2 组 × 30 秒。④ 睡够 7.5 小时，蛋白质 1.6 g/kg。';
     case 'rest':
@@ -325,18 +337,21 @@ function buildDays() {
     const src = phase === 1 ? PHASE1 : PHASE2;
     const p = {phase, w, dropH: block === 1 ? '30 cm' : '45 cm', load: LOADS[block][w - 1], pct: PCTS[phase][w - 1], jsLoad: JSLOADS[phase][w - 1]};
     for (const k of Object.keys(src)) p[k] = copyPairs(src[k])[w - 1];
-    if (taper) for (const k of ['rim', 'lunge', 'depth', 'js', 'rdl', 'sq', 'legbox', 'boxsj', 'dl']) {
+    p.step = [2, 8];
+    p.sqj = [2, 10];
+    p.mc = [2, 20];
+    if (taper) for (const k of ['rim', 'lunge', 'depth', 'js', 'rdl', 'sq', 'legbox', 'boxsj', 'dl', 'step', 'sqj', 'mc']) {
       if (p[k]) p[k] = [Math.max(1, Math.ceil(p[k][0] / 2)), p[k][1]];
     }
 
-    /* 跳跃接触：每个落地算一次（含连续摸高、弓步跳、单腿箱跳、箱式蹲跳、跳深、跳蹲） */
+    /* 跳跃接触：每个落地算一次（含垫步跳、连续摸高、弓步跳、单腿箱跳、箱式深蹲跳、跳深、跳蹲、徒手深蹲跳；登山跑按秒数计） */
     let contacts = 0;
     if (plan === 'comboA' || plan === 'comboB') {
       contacts = phase === 1
-        ? p.rim[0] * p.rim[1] + p.lunge[0] * p.lunge[1] * 2 + p.depth[0] * p.depth[1] + p.js[0] * p.js[1]
-        : p.legbox[0] * p.legbox[1] * 2 + p.boxsj[0] * p.boxsj[1] + p.depth[0] * p.depth[1] + p.js[0] * p.js[1];
+        ? p.step[0] * p.step[1] + p.rim[0] * p.rim[1] + p.lunge[0] * p.lunge[1] * 2 + p.depth[0] * p.depth[1] + p.js[0] * p.js[1] + p.sqj[0] * p.sqj[1]
+        : p.legbox[0] * p.legbox[1] * 2 + p.boxsj[0] * p.boxsj[1] + p.depth[0] * p.depth[1] + p.js[0] * p.js[1] + p.mc[0] * p.mc[1];
     }
-    else if (plan === 'skill') contacts = 6 + 3 + 6;
+    else if (plan === 'skill') contacts = 8 + 6 + 3 + 6;
     else if (['assess', 'test'].includes(plan)) contacts = 6;
     else if (plan === 'challenge') contacts = 14;
 
