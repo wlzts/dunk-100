@@ -226,6 +226,66 @@ function demoLegbox(ctx, t) {
   }, '单脚跳上 → 触地轻弹下来');
 }
 
+/* 垫步跳：小幅助跑 → 脚尖勾起 → 主动挺胯 → 手臂下落后上扬，轻落地马上再起 */
+function demoStepjump(ctx, t) {
+  const cycle = t % 0.6;
+  const air = Math.sin(Math.PI * clamp01(cycle / 0.3));
+  const footX = 240 + Math.sin(cycle * Math.PI) * 40;
+  const lift = 26 * air;
+  const p = {
+    head: [footX, 120 - lift], sh: [footX, 146 - lift], hip: [footX - 2, 200 - lift],
+    k1: [footX + 10, 234], a1: [footX, 266], t1: [footX + 22, 270],
+    k2: [footX - 26, 224], a2: [footX - 18, 250], t2: [footX - 30, 254],
+    e1: [footX - 16, 172], h1: [footX - 12, 120 - lift],
+    e2: [footX + 16, 172], h2: [footX + 20, 120 - lift]
+  };
+  scene(ctx, () => {
+    stick(ctx, p);
+    arrow(ctx, 180, 200, 214, 170);
+    arrow(ctx, 300, 130, 330, 100);
+  }, '小幅垫步 → 挺胯摆臂 → 轻落地');
+}
+
+/* 徒手深蹲跳：下蹲 → 全力纵跳 → 落地缓冲 */
+function demoSquatjump(ctx, t) {
+  const s = ease(clamp01(0.5 - 0.5 * Math.cos(t * Math.PI * 2)));
+  const crouch = 1 - s;
+  const hipY = 200 - 44 * crouch;
+  const shY = hipY - 50;
+  const p = {
+    head: [240, shY - 19], sh: [240, shY], hip: [238, hipY],
+    k1: [252, (hipY + 266) / 2 + crouch * 18], a1: [246, 266], t1: [270, 270],
+    k2: [226, (hipY + 266) / 2 + crouch * 18], a2: [234, 266], t2: [210, 270],
+    e1: [220, shY + 18], h1: [206, shY - 24 + 14 * s],
+    e2: [260, shY + 18], h2: [274, shY - 24 + 14 * s]
+  };
+  scene(ctx, () => {
+    stick(ctx, p);
+    arrow(ctx, 240, 190, 240, 110);
+  }, '蹲到平行 → 全力向上纵跳');
+}
+
+/* 登山跑：俯卧撑姿势，双膝交替向胸口提 */
+function demoMtnclimber(ctx, t) {
+  const h = (t % 0.5) / 0.5;
+  const a = h < .25, k1up = a ? ease(clamp01(h / .25)) : ease(clamp01((.5 - h) / .25));
+  const k2up = 1 - k1up;
+  scene(ctx, () => {
+    const sh = [180, 236], hip = [300, 236];
+    const leg = (up, kx, ax) => ({
+      k: [kx, 250 - 44 * up], a: [ax, 252 - 52 * up], t: [ax + 14, 254 - 52 * up]
+    });
+    const l1 = leg(k1up, hip[0] + 18, hip[0] + 46);
+    const l2 = leg(k2up, hip[0] - 18, hip[0] - 46);
+    stick(ctx, {
+      head: [156, 228], sh, hip,
+      e1: [150, 240], h1: [132, 250], e2: [210, 240], h2: [226, 250],
+      k1: l1.k, a1: l1.a, t1: l1.t, k2: l2.k, a2: l2.a, t2: l2.t
+    });
+    ctx.strokeStyle = '#33414e'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(120, 258); ctx.lineTo(400, 258); ctx.stroke();
+  }, '俯卧撑姿势 · 双膝交替快速提膝');
+}
+
 function demoWarmup(ctx, t) {
   const r = 0.5 - 0.5 * Math.cos(t * Math.PI * 2);
   const p = Object.assign({}, P_RDL_UP, {
@@ -240,7 +300,7 @@ function demoWarmup(ctx, t) {
   }, '原地快走 → 髋绕环 → 拉伸髋屈肌 → 递增组');
 }
 
-const DEMOS = {rdl: demoRDL, dl: demoDL, deadbug: demoDeadbug, lungejump: demoLungejump, depth: demoDepth, boxsj: demoBoxsj, legbox: demoLegbox, warmup: demoWarmup};
+const DEMOS = {rdl: demoRDL, dl: demoDL, deadbug: demoDeadbug, lungejump: demoLungejump, depth: demoDepth, boxsj: demoBoxsj, legbox: demoLegbox, warmup: demoWarmup, stepjump: demoStepjump, squatjump: demoSquatjump, mtnclimber: demoMtnclimber};
 
 function drawDemoFrame(canvas, id) {
   const fn = DEMOS[id];
